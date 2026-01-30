@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<JUCERPROJECT id="iMCyUJ" name="ModularSynthOSX" projectType="audioplug" useAppConfig="0"
+              addUsingNamespaceToJuceHeader="0" jucerFormatVersion="1" pluginName="ModularSynth"
+              pluginCharacteristicsValue="pluginIsSynth">
+  <MAINGROUP id="yj6ybB" name="ModularSynthOSX">
+    <GROUP id="{DDAEE82E-5216-7209-A655-5850F6EB7E28}" name="Source">
+      <FILE id="fh5Ycv" name="PluginProcessor.cpp" compile="1" resource="0"
+            file="Source/PluginProcessor.cpp"/>
+      <FILE id="IPI5cr" name="PluginProcessor.h" compile="0" resource="0"
+            file="Source/PluginProcessor.h"/>
+      <FILE id="AtVj5r" name="PluginEditor.cpp" compile="1" resource="0"
+            file="Source/PluginEditor.cpp"/>
+      <FILE id="jXibbM" name="PluginEditor.h" compile="0" resource="0" file="Source/PluginEditor.h"/>
+      <FILE id="oscCpp" name="Oscillator.cpp" compile="1" resource="0"
+            file="Source/Oscillator.cpp"/>
+      <FILE id="oscH" name="Oscillator.h" compile="0" resource="0" file="Source/Oscillator.h"/>
+      <FILE id="adsrCpp" name="ADSREnvelope.cpp" compile="1" resource="0"
+            file="Source/ADSREnvelope.cpp"/>
+      <FILE id="adsrH" name="ADSREnvelope.h" compile="0" resource="0" file="Source/ADSREnvelope.h"/>
+      <FILE id="filterCpp" name="LowPassFilter.cpp" compile="1" resource="0"
+            file="Source/LowPassFilter.cpp"/>
+      <FILE id="filterH" name="LowPassFilter.h" compile="0" resource="0" file="Source/LowPassFilter.h"/>
+      <FILE id="lfoCpp" name="LFO.cpp" compile="1" resource="0"
+            file="Source/LFO.cpp"/>
+      <FILE id="lfoH" name="LFO.h" compile="0" resource="0" file="Source/LFO.h"/>
+      <FILE id="voiceCpp" name="SynthVoice.cpp" compile="1" resource="0"
+            file="Source/SynthVoice.cpp"/>
+      <FILE id="voiceH" name="SynthVoice.h" compile="0" resource="0" file="Source/SynthVoice.h"/>
+      <FILE id="voiceMgrCpp" name="VoiceManager.cpp" compile="1" resource="0"
+            file="Source/VoiceManager.cpp"/>
+      <FILE id="voiceMgrH" name="VoiceManager.h" compile="0" resource="0" file="Source/VoiceManager.h"/>
+      <FILE id="envelopeDisplayCpp" name="EnvelopeDisplay.cpp" compile="1" resource="0"
+            file="Source/EnvelopeDisplay.cpp"/>
+      <FILE id="envelopeDisplayH" name="EnvelopeDisplay.h" compile="0" resource="0" file="Source/EnvelopeDisplay.h"/>
+      <FILE id="waveformSelectorCpp" name="WaveformSelector.cpp" compile="1" resource="0"
+            file="Source/WaveformSelector.cpp"/>
+      <FILE id="waveformSelectorH" name="WaveformSelector.h" compile="0" resource="0" file="Source/WaveformSelector.h"/>
+      <FILE id="arpeggiatorCpp" name="Arpeggiator.cpp" compile="1" resource="0"
+            file="Source/Arpeggiator.cpp"/>
+      <FILE id="arpeggiatorH" name="Arpeggiator.h" compile="0" resource="0" file="Source/Arpeggiator.h"/>
+      <FILE id="hwLafCpp" name="HardwareLookAndFeel.cpp" compile="1" resource="0"
+            file="Source/HardwareLookAndFeel.cpp"/>
+      <FILE id="hwLafH" name="HardwareLookAndFeel.h" compile="0" resource="0" file="Source/HardwareLookAndFeel.h"/>
+    </GROUP>
+  </MAINGROUP>
+  <MODULES>
+    <MODULE id="juce_audio_basics" showAllCode="1" useLocalCopy="0" useGlobalPath="1"/>
+    <MODULE id="juce_audio_devices" showAllCode="1" useLocalCopy="0" useGlobalPath="1"/>
+    <MODULE id="juce_audio_formats" showAllCode="1" useLocalCopy="0" useGlobalPath="1"/>
+    <MODULE id="juce_audio_plugin_client" showAllCode="1" useLocalCopy="0"
+            useGlobalPath="1"/>
+    <MODULE id="juce_audio_processors" showAllCode="1" useLocalCopy="0" useGlobalPath="1"/>
+    <MODULE id="juce_audio_processors_headless" showAllCode="1" useLocalCopy="0"
+            useGlobalPath="1"/>
+    <MODULE id="juce_audio_utils" showAllCode="1" useLocalCopy="0" useGlobalPath="1"/>
+    <MODULE id="juce_core" showAllCode="1" useLocalCopy="0" useGlobalPath="1"/>
+    <MODULE id="juce_data_structures" showAllCode="1" useLocalCopy="0" useGlobalPath="1"/>
+    <MODULE id="juce_events" showAllCode="1" useLocalCopy="0" useGlobalPath="1"/>
+    <MODULE id="juce_graphics" showAllCode="1" useLocalCopy="0" useGlobalPath="1"/>
+    <MODULE id="juce_gui_basics" showAllCode="1" useLocalCopy="0" useGlobalPath="1"/>
+    <MODULE id="juce_gui_extra" showAllCode="1" useLocalCopy="0" useGlobalPath="1"/>
+  </MODULES>
+  <JUCEOPTIONS JUCE_STRICT_REFCOUNTEDPOINTER="1" JUCE_VST3_CAN_REPLACE_VST2="0"/>
+  <EXPORTFORMATS>
+    <XCODE_MAC targetFolder="Builds/MacOSX">
+      <CONFIGURATIONS>
+        <CONFIGURATION isDebug="1" name="Debug" targetName="NewProject"/>
+        <CONFIGURATION isDebug="0" name="Release" targetName="NewProject"/>
+      </CONFIGURATIONS>
+      <MODULEPATHS>
+        <MODULEPATH id="juce_audio_basics" path="../../modules"/>
+        <MODULEPATH id="juce_audio_devices" path="../../modules"/>
+        <MODULEPATH id="juce_audio_formats" path="../../modules"/>
+        <MODULEPATH id="juce_audio_plugin_client" path="../../modules"/>
+        <MODULEPATH id="juce_audio_processors" path="../../modules"/>
+        <MODULEPATH id="juce_audio_utils" path="../../modules"/>
+        <MODULEPATH id="juce_core" path="../../modules"/>
+        <MODULEPATH id="juce_data_structures" path="../../modules"/>
+        <MODULEPATH id="juce_events" path="../../modules"/>
+        <MODULEPATH id="juce_graphics" path="../../modules"/>
+        <MODULEPATH id="juce_gui_basics" path="../../modules"/>
+        <MODULEPATH id="juce_gui_extra" path="../../modules"/>
+        <MODULEPATH id="juce_audio_processors_headless" path="../../modules"/>
+      </MODULEPATHS>
+    </XCODE_MAC>
+  </EXPORTFORMATS>
+</JUCERPROJECT>
