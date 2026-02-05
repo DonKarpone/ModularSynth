@@ -159,6 +159,21 @@ private:
     juce::Label oscModLabel;
     juce::Label filterModLabel;
 
+    // Arpeggiator section (right of Modifier)
+    juce::Label arpeggiatorSectionLabel;
+    juce::ToggleButton arpEnableToggle;
+    juce::Label arpEnableLabel;
+    juce::ComboBox arpModeCombo;
+    juce::Label arpModeLabel;
+    juce::Slider arpTempoSlider;
+    juce::Label arpTempoLabel;
+    juce::Slider arpGateSlider;
+    juce::Label arpGateLabel;
+    juce::Slider arpOctavesSlider;
+    juce::Label arpOctavesLabel;
+    juce::ToggleButton arpHostSyncToggle;
+    juce::Label arpHostSyncLabel;
+
     // Virtual MIDI keyboard
     std::unique_ptr<juce::MidiKeyboardComponent> midiKeyboard;
     
@@ -193,6 +208,12 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> unisonAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> voiceDetuneAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> polyphonicAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> arpEnableAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> arpModeAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> arpTempoAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> arpGateAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> arpOctavesAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> arpHostSyncAttachment;
     
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ModularSynthAudioProcessorEditor)
 };

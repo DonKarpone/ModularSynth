@@ -370,7 +370,8 @@ juce::StringArray ModularSynthAudioProcessor::getParameterIdsForReset() const
         loudnessAttackParamId, loudnessDecayParamId, loudnessSustainParamId,
         filterCutoffParamId, filterResonanceParamId, adsrToFilterParamId,
         pitchBendParamId, pitchBendRangeParamId, masterVolumeParamId,
-        unisonParamId, voiceDetuneParamId, polyphonicParamId
+        unisonParamId, voiceDetuneParamId, polyphonicParamId,
+        arpEnabledParamId, arpModeParamId, arpTempoParamId, arpGateParamId, arpOctavesParamId, arpHostSyncParamId
     );
 }
 
@@ -631,6 +632,42 @@ juce::AudioProcessorValueTreeState::ParameterLayout ModularSynthAudioProcessor::
         "Polyphonic",
         true  // Default: polyphonic
     ));
+
+    // Arpeggiator
+    params.push_back (std::make_unique<juce::AudioParameterBool> (
+        arpEnabledParamId,
+        "Arpeggiator On",
+        false  // Default: off
+    ));
+    params.push_back (std::make_unique<juce::AudioParameterChoice> (
+        arpModeParamId,
+        "Arpeggiator Mode",
+        juce::StringArray ("Up", "Down", "UpDown", "Random", "Custom"),
+        0  // Default: Up
+    ));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (
+        arpTempoParamId,
+        "Arpeggiator Tempo",
+        juce::NormalisableRange<float> (60.0f, 300.0f, 1.0f),
+        120.0f  // Default: 120 BPM
+    ));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (
+        arpGateParamId,
+        "Arpeggiator Gate",
+        juce::NormalisableRange<float> (0.1f, 1.0f, 0.01f),
+        0.8f  // Default: 80%
+    ));
+    params.push_back (std::make_unique<juce::AudioParameterInt> (
+        arpOctavesParamId,
+        "Arpeggiator Octaves",
+        1, 4,
+        1  // Default: 1 octave
+    ));
+    params.push_back (std::make_unique<juce::AudioParameterBool> (
+        arpHostSyncParamId,
+        "Arpeggiator Host Sync",
+        false  // Default: use manual tempo
+    ));
     
     return { params.begin(), params.end() };
 }
@@ -644,6 +681,7 @@ void ModularSynthAudioProcessor::prepareToPlay (double sampleRate, int samplesPe
     
     // Initialize DSP components
     voiceManager.prepare (sampleRate);
+    arpeggiator.prepare (sampleRate);
     filter.prepare (sampleRate);
     filter.setCutoffFrequency (10000.0f);
     filter.setResonance (1.0f);
@@ -835,6 +873,71 @@ void ModularSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     
     // Merge virtual keyboard MIDI with incoming MIDI (явный диапазон — в JUCE -1 может не копировать события)
     midiMessages.addEvents (virtualKeyboardMidi, 0, buffer.getNumSamples(), 0);
+
+    // Arpeggiator: update params and process if enabled
+    auto* arpEnabledParam = parameters.getRawParameterValue (arpEnabledParamId);
+    auto* arpModeParam = parameters.getRawParameterValue (arpModeParamId);
+    auto* arpTempoParam = parameters.getRawParameterValue (arpTempoParamId);
+    auto* arpGateParam = parameters.getRawParameterValue (arpGateParamId);
+    auto* arpOctavesParam = parameters.getRawParameterValue (arpOctavesParamId);
+    auto* arpHostSyncParam = parameters.getRawParameterValue (arpHostSyncParamId);
+
+    const bool arpEnabled = (arpEnabledParam != nullptr && *arpEnabledParam > 0.5f);
+    if (arpEnabled)
+    {
+        arpeggiator.setMode (static_cast<Arpeggiator::Mode> (1 + juce::jlimit (0, 4, static_cast<int> (std::round ((arpModeParam != nullptr ? arpModeParam->load() : 0.0f) * 4.0f)))));
+    }
+    else
+    {
+        arpeggiator.setMode (Arpeggiator::Mode::Off);
+        arpeggiator.allNotesOff();
+    }
+    if (arpTempoParam != nullptr) arpeggiator.setTempo (static_cast<float> (*arpTempoParam));
+    if (arpGateParam != nullptr) arpeggiator.setGate (static_cast<float> (*arpGateParam));
+    if (arpOctavesParam != nullptr) arpeggiator.setOctaveRange (static_cast<int> (*arpOctavesParam));
+    const bool hostSync = (arpHostSyncParam != nullptr && *arpHostSyncParam > 0.5f);
+    arpeggiator.setHostSync (hostSync);
+    if (hostSync && getPlayHead() != nullptr)
+    {
+        if (auto pos = getPlayHead()->getPosition())
+        {
+            if (pos->getBpm().hasValue())
+                arpeggiator.setHostTempo (static_cast<float> (*pos->getBpm()));
+        }
+    }
+
+    if (arpEnabled)
+    {
+        juce::MidiBuffer processedMidi;
+        for (const auto metadata : midiMessages)
+        {
+            auto msg = metadata.getMessage();
+            const int samplePos = metadata.samplePosition;
+            if (msg.isNoteOn() && msg.getFloatVelocity() > 0.0f)
+            {
+                arpeggiator.noteOn (msg.getNoteNumber(), msg.getFloatVelocity() * 0.78f);
+            }
+            else if (msg.isNoteOn() && msg.getFloatVelocity() == 0.0f)
+            {
+                arpeggiator.noteOff (msg.getNoteNumber());
+            }
+            else if (msg.isNoteOff())
+            {
+                arpeggiator.noteOff (msg.getNoteNumber());
+            }
+            else if (msg.isAllNotesOff() || msg.isAllSoundOff())
+            {
+                arpeggiator.allNotesOff();
+                processedMidi.addEvent (msg, samplePos);
+            }
+            else
+            {
+                processedMidi.addEvent (msg, samplePos);
+            }
+        }
+        arpeggiator.process (processedMidi, buffer.getNumSamples());
+        midiMessages.swapWith (processedMidi);
+    }
 
     // Process MIDI messages
     processMidiMessages (midiMessages);

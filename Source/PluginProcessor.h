@@ -17,6 +17,7 @@
 #include "VoiceManager.h"
 #include "LowPassFilter.h"
 #include "LFO.h"
+#include "Arpeggiator.h"
 
 //==============================================================================
 /**
@@ -141,6 +142,12 @@ private:
     static constexpr const char* unisonParamId = "unison";
     static constexpr const char* voiceDetuneParamId = "voiceDetune";
     static constexpr const char* polyphonicParamId = "polyphonic";
+    static constexpr const char* arpEnabledParamId = "arpEnabled";
+    static constexpr const char* arpModeParamId = "arpMode";
+    static constexpr const char* arpTempoParamId = "arpTempo";
+    static constexpr const char* arpGateParamId = "arpGate";
+    static constexpr const char* arpOctavesParamId = "arpOctaves";
+    static constexpr const char* arpHostSyncParamId = "arpHostSync";
 
     // Parameter creation
     juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
@@ -150,6 +157,7 @@ private:
     VoiceManager voiceManager;  // Polyphonic voice manager
     LowPassFilter filter;
     LFO lfo;
+    Arpeggiator arpeggiator;
 
     double currentSampleRate = 44100.0;
     int currentBlockSize = 512;

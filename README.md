@@ -11,9 +11,8 @@
 - **Режимы:** полифония/моно (POLYPHONIC), заготовки Unison и Voice Detune.
 - **Пресеты:** 14 пресетов (Init, Bass, Lead, Pad, Pluck, Strings, Brass, Organ и др.), сохранение/загрузка в `.modularpreset`.
 - **Интерфейс:** панели в стиле Minimoog (ручки, колёса BEND/MOD, виртуальная клавиатура), осциллограф и индикатор уровня, визуализация огибающей, MIDI Learn для привязки CC к параметрам, кнопка A-440.
+- **Арпеджиатор:** секция ARPEGGIATOR справа от MODIFIER — режимы Up, Down, UpDown, Random, Custom; темп (BPM), gate, диапазон октав (1–4), синхронизация с хостом.
 - **Плагин:** Standalone, AU, VST3; состояние (включая MIDI Learn) сохраняется в хост.
-
-*(Арпеджиатор из проекта удалён.)*
 
 ---
 
@@ -49,6 +48,13 @@
 - **Mod Wheel** — колесо MOD (0–1); вместе с тумблерами **Osc Mod** / **Filter Mod** и ручкой **MOD MIX** модулирует высоту тона (вибрато) или частоту среза фильтра.
 - **Glide** — время портаменто между нотами (0 = выкл).
 
+### Арпеджиатор
+
+- **Секция ARPEGGIATOR** (справа от MODIFIER): при включении (ON) зажатые ноты воспроизводятся пошагово.
+- **Режимы:** Up (снизу вверх), Down (сверху вниз), UpDown (вверх-вниз), Random, Custom.
+- **Параметры:** TEMPO (60–300 BPM), GATE (длина ноты, 10–100% шага), OCTAVES (1–4), HOST SYNC (темп от DAW).
+- При отпускании всех клавиш арпеджиатор останавливает звук.
+
 ### Режимы и выход
 
 - **Polyphonic** — при выключении синтезатор работает в моно (одна нота за раз; при новой ноте предыдущая отпускается).
@@ -71,6 +77,7 @@
 | **OSCILLATOR BANK** | Три ряда: RANGE + WAVEFORM + SYNC (Osc 1) / FREQUENCY (Osc 2, 3) для каждого осциллятора |
 | **MIXER** | Уровни Osc 2, Osc 3, Noise/Sub, общая амплитуда (VOL) |
 | **MODIFIER** | Блок **FILTER**: ряд 1 — CUTOFF, EMPHASIS, Amount of Contour; ряд 2 — ATTACK, DECAY, SUSTAIN. Блок **LOUDNESS COUNTER**: ATTACK, DECAY, SUSTAIN (те же параметры огибающей). Визуализация огибающей внизу |
+| **ARPEGGIATOR** | ON/OFF, MODE (Up/Down/UpDown/Random/Custom), TEMPO, GATE, OCTAVES, HOST SYNC |
 | **OUTPUT** | VOLUME, UNISON, кнопка A-440, VOICE DETUNE, POLYPHONIC |
 | **Колёса** | RANGE (2–24 полутонов для BEND), колесо BEND (pitch bend), колесо MOD |
 | **Клавиатура** | Виртуальная MIDI-клавиатура; над ней — осциллограф и индикатор уровня выхода |
@@ -92,6 +99,7 @@ NewProject/
 │   ├── ADSREnvelope.h/cpp       # Огибающая ADSR
 │   ├── LowPassFilter.h/cpp      # Низкочастотный фильтр
 │   ├── LFO.h/cpp                # Низкочастотный осциллятор (вибрато, Mod Wheel)
+│   ├── Arpeggiator.h/cpp        # Арпеджиатор (Up, Down, UpDown, Random, Custom)
 │   ├── EnvelopeDisplay.h/cpp    # Визуализация огибающей
 │   ├── WaveformSelector.h/cpp   # Выбор формы волны (UI)
 │   └── HardwareLookAndFeel.h/cpp # Стиль ручек, колёс, панелей
@@ -159,7 +167,7 @@ open Builds/MacOSX/build/Debug/NewProject.app
 
 ### Аудио
 
-- Стерео выход; sample rate и buffer size задаются хостом.
+- **Стерео выход** (L/R с одинаковым моно-сигналом); sample rate и buffer size задаются хостом.
 
 ## Архитектура
 

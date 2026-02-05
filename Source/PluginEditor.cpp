@@ -739,6 +739,73 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
         audioProcessor.getValueTreeState(), "voiceDetune", voiceDetuneSlider);
     polyphonicAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
         audioProcessor.getValueTreeState(), "polyphonic", polyphonicToggle);
+
+    // Arpeggiator section
+    arpeggiatorSectionLabel.setText ("ARPEGGIATOR", juce::dontSendNotification);
+    arpeggiatorSectionLabel.setJustificationType (juce::Justification::centred);
+    arpeggiatorSectionLabel.setFont (fontHeight (12.0f));
+    arpeggiatorSectionLabel.setColour (juce::Label::textColourId, juce::Colours::white);
+    addAndMakeVisible (arpeggiatorSectionLabel);
+
+    arpEnableLabel.setText ("ON", juce::dontSendNotification);
+    arpEnableLabel.setJustificationType (juce::Justification::centred);
+    arpEnableLabel.setFont (fontHeight (9.0f));
+    arpEnableLabel.setColour (juce::Label::textColourId, juce::Colours::lightgrey);
+    addAndMakeVisible (arpEnableLabel);
+    arpEnableToggle.setButtonText ("");
+    arpEnableToggle.setTooltip ("Arpeggiator on/off");
+    addAndMakeVisible (arpEnableToggle);
+
+    arpModeLabel.setText ("MODE", juce::dontSendNotification);
+    arpModeLabel.setJustificationType (juce::Justification::centred);
+    arpModeLabel.setFont (fontHeight (9.0f));
+    arpModeLabel.setColour (juce::Label::textColourId, juce::Colours::lightgrey);
+    addAndMakeVisible (arpModeLabel);
+    arpModeCombo.addItem ("Up", 1);
+    arpModeCombo.addItem ("Down", 2);
+    arpModeCombo.addItem ("UpDown", 3);
+    arpModeCombo.addItem ("Random", 4);
+    arpModeCombo.addItem ("Custom", 5);
+    arpModeCombo.setSelectedId (1, juce::dontSendNotification);
+    arpModeCombo.setTooltip ("Arpeggiator pattern: Up, Down, UpDown, Random, Custom");
+    addAndMakeVisible (arpModeCombo);
+
+    setupKnob (arpTempoSlider, arpTempoLabel, "TEMPO", "Arpeggiator tempo (60–300 BPM)");
+    arpTempoSlider.setRange (60.0, 300.0, 1.0);
+    arpTempoSlider.setValue (120.0);
+    arpTempoSlider.textFromValueFunction = [] (double v) { return juce::String (static_cast<int> (v)) + " BPM"; };
+
+    setupKnob (arpGateSlider, arpGateLabel, "GATE", "Note gate (10–100% of step)");
+    arpGateSlider.setRange (0.1, 1.0, 0.01);
+    arpGateSlider.setValue (0.8);
+    arpGateSlider.textFromValueFunction = [] (double v) { return juce::String (static_cast<int> (v * 100)) + "%"; };
+
+    setupKnob (arpOctavesSlider, arpOctavesLabel, "OCTAVES", "Octave range (1–4)");
+    arpOctavesSlider.setRange (1.0, 4.0, 1.0);
+    arpOctavesSlider.setValue (1.0);
+    arpOctavesSlider.textFromValueFunction = [] (double v) { return juce::String (static_cast<int> (v)); };
+
+    arpHostSyncLabel.setText ("HOST SYNC", juce::dontSendNotification);
+    arpHostSyncLabel.setJustificationType (juce::Justification::centred);
+    arpHostSyncLabel.setFont (fontHeight (9.0f));
+    arpHostSyncLabel.setColour (juce::Label::textColourId, juce::Colours::lightgrey);
+    addAndMakeVisible (arpHostSyncLabel);
+    arpHostSyncToggle.setButtonText ("");
+    arpHostSyncToggle.setTooltip ("Sync tempo to host BPM");
+    addAndMakeVisible (arpHostSyncToggle);
+
+    arpEnableAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
+        audioProcessor.getValueTreeState(), "arpEnabled", arpEnableToggle);
+    arpModeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (
+        audioProcessor.getValueTreeState(), "arpMode", arpModeCombo);
+    arpTempoAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
+        audioProcessor.getValueTreeState(), "arpTempo", arpTempoSlider);
+    arpGateAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
+        audioProcessor.getValueTreeState(), "arpGate", arpGateSlider);
+    arpOctavesAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
+        audioProcessor.getValueTreeState(), "arpOctaves", arpOctavesSlider);
+    arpHostSyncAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
+        audioProcessor.getValueTreeState(), "arpHostSync", arpHostSyncToggle);
     
     // Setup envelope display
     addAndMakeVisible (envelopeDisplay);
@@ -827,6 +894,12 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
     makeLearnable (modWheelSlider, "modWheel");
     makeLearnable (unisonToggle, "unison");
     makeLearnable (polyphonicToggle, "polyphonic");
+    makeLearnable (arpEnableToggle, "arpEnabled");
+    makeLearnable (arpModeCombo, "arpMode");
+    makeLearnable (arpTempoSlider, "arpTempo");
+    makeLearnable (arpGateSlider, "arpGate");
+    makeLearnable (arpOctavesSlider, "arpOctaves");
+    makeLearnable (arpHostSyncToggle, "arpHostSync");
 
     midiKeyboard = std::make_unique<juce::MidiKeyboardComponent> (audioProcessor.getMidiKeyboardState(),
                                                                     juce::MidiKeyboardComponent::horizontalKeyboard);
@@ -991,7 +1064,7 @@ void ModularSynthAudioProcessorEditor::paint (juce::Graphics& g)
         bounds.removeFromLeft (blockSpacing);
         drawHardwarePanel (g, oscBlock.toFloat().reduced (1));
     }
-    // Блок MIXER (Minimoog-style: уже OSC — только вертикальные регуляторы) уже OSC — только вертикальные регуляторы)
+    // Блок MIXER (Minimoog-style: уже OSC — только вертикальные регуляторы)
     int mixerBlockWidth = juce::jmax (minCtrl * 3, static_cast<int> (oscBlockWidth * 0.55f));
     juce::Rectangle<int> mixerBlock;
     if (mixerBlockWidth > 0 && bounds.getWidth() > 0)
@@ -1000,7 +1073,16 @@ void ModularSynthAudioProcessorEditor::paint (juce::Graphics& g)
         bounds.removeFromLeft (blockSpacing);
         drawHardwarePanel (g, mixerBlock.toFloat().reduced (1));
     }
-    // Блок SYNTH — оставшаяся ширина центра, не более synthBlockMaxWidthRatio
+    // Блок ARPEGGIATOR — справа от MODIFIER
+    const int arpBlockWidth = juce::jmax (minCtrl * 4, 120);
+    juce::Rectangle<int> arpBlock;
+    if (bounds.getWidth() > arpBlockWidth)
+    {
+        arpBlock = bounds.removeFromRight (arpBlockWidth);
+        bounds.removeFromRight (blockSpacing);
+        drawHardwarePanel (g, arpBlock.toFloat().reduced (1));
+    }
+    // Блок SYNTH (MODIFIER) — оставшаяся ширина центра
     int synthBlockWidth = juce::jmin (bounds.getWidth(), juce::jmax (minCtrl * 5, static_cast<int> (availableWidth * synthBlockMaxWidthRatio)));
     auto synthBlock = bounds.removeFromLeft (synthBlockWidth);
 
@@ -1195,6 +1277,14 @@ void ModularSynthAudioProcessorEditor::resized()
     {
         mixerBlock = bounds.removeFromLeft (mixerBlockWidth);
         bounds.removeFromLeft (blockSpacing);
+    }
+    // Arpeggiator block — справа от MODIFIER
+    const int arpBlockWidth = juce::jmax (minCtrl * 4, 120);
+    juce::Rectangle<int> arpBlock;
+    if (bounds.getWidth() > arpBlockWidth)
+    {
+        arpBlock = bounds.removeFromRight (arpBlockWidth);
+        bounds.removeFromRight (blockSpacing);
     }
     int synthBlockWidth = juce::jmin (bounds.getWidth(), juce::jmax (minCtrl * 5, static_cast<int> (availableWidth * synthBlockMaxWidthRatio)));
     auto synthBlock = bounds.removeFromLeft (synthBlockWidth);
@@ -1397,6 +1487,44 @@ void ModularSynthAudioProcessorEditor::resized()
     placeSynthCell (loudnessRowCentered, w3, loudnessSustainLabel, loudnessSustainSlider);
 
     envelopeDisplay.setBounds (envelopeDisplayArea);
+
+    // ARPEGGIATOR block (right of MODIFIER)
+    if (arpBlock.getWidth() > 0 && arpBlock.getHeight() > 0)
+    {
+        arpBlock.reduce (6, 6);
+        const int arpHeaderH = 22;
+        auto arpHeaderRow = arpBlock.removeFromTop (arpHeaderH);
+        const int arpCentreX = arpBlock.getX() + arpBlock.getWidth() / 2;
+        const int arpLabelW = juce::jmin (120, arpBlock.getWidth());
+        arpeggiatorSectionLabel.setBounds (arpCentreX - arpLabelW / 2, arpHeaderRow.getY(), arpLabelW, arpHeaderRow.getHeight());
+        int arpRowH = juce::jmax (36, (arpBlock.getHeight() - 8) / 6);
+        int arpLblH = juce::jmin (12, arpRowH / 4);
+        const int arpContentW = juce::jmin (100, arpBlock.getWidth() - 8);
+        const int arpLeft = arpBlock.getX() + (arpBlock.getWidth() - arpContentW) / 2;
+
+        auto arpRow1 = arpBlock.removeFromTop (arpRowH);
+        arpEnableLabel.setBounds (arpRow1.removeFromTop (arpLblH));
+        int arpTogSz = juce::jmin (28, arpRow1.getWidth() - 6, arpRow1.getHeight() - 4);
+        arpEnableToggle.setBounds (arpRow1.getX() + (arpRow1.getWidth() - arpTogSz) / 2,
+                                   arpRow1.getY() + (arpRow1.getHeight() - arpTogSz) / 2, arpTogSz, arpTogSz);
+
+        auto arpRow2 = arpBlock.removeFromTop (arpRowH);
+        arpModeLabel.setBounds (arpLeft, arpRow2.getY(), arpContentW, arpLblH);
+        arpModeCombo.setBounds (arpLeft, arpRow2.getY() + arpLblH, arpContentW, juce::jmin (22, arpRow2.getHeight() - arpLblH - 2));
+
+        auto arpRow3 = arpBlock.removeFromTop (arpRowH);
+        placeKnobSlot (juce::Rectangle<int> (arpLeft, arpRow3.getY(), arpContentW, arpRow3.getHeight()), arpTempoLabel, arpTempoSlider, arpLblH);
+        auto arpRow4 = arpBlock.removeFromTop (arpRowH);
+        placeKnobSlot (juce::Rectangle<int> (arpLeft, arpRow4.getY(), arpContentW, arpRow4.getHeight()), arpGateLabel, arpGateSlider, arpLblH);
+        auto arpRow5 = arpBlock.removeFromTop (arpRowH);
+        placeKnobSlot (juce::Rectangle<int> (arpLeft, arpRow5.getY(), arpContentW, arpRow5.getHeight()), arpOctavesLabel, arpOctavesSlider, arpLblH);
+
+        auto arpRowSync = arpBlock.removeFromTop (arpRowH);
+        arpHostSyncLabel.setBounds (arpRowSync.removeFromTop (arpLblH));
+        int arpSyncSz = juce::jmin (28, arpRowSync.getWidth() - 6, arpRowSync.getHeight() - 4);
+        arpHostSyncToggle.setBounds (arpRowSync.getX() + (arpRowSync.getWidth() - arpSyncSz) / 2,
+                                     arpRowSync.getY() + (arpRowSync.getHeight() - arpSyncSz) / 2, arpSyncSz, arpSyncSz);
+    }
 
     // OUTPUT section (right side): VOLUME, UNISON, A-440, VOICE DETUNE, POLYPHONIC
     auto contentForOutput = getLocalBounds().withTrimmedLeft (woodStripWidth).withTrimmedRight (woodStripWidth)

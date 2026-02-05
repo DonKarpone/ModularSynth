@@ -39,6 +39,9 @@
       <FILE id="hwLafCpp" name="HardwareLookAndFeel.cpp" compile="1" resource="0"
             file="Source/HardwareLookAndFeel.cpp"/>
       <FILE id="hwLafH" name="HardwareLookAndFeel.h" compile="0" resource="0" file="Source/HardwareLookAndFeel.h"/>
+      <FILE id="arpCpp" name="Arpeggiator.cpp" compile="1" resource="0"
+            file="Source/Arpeggiator.cpp"/>
+      <FILE id="arpH" name="Arpeggiator.h" compile="0" resource="0" file="Source/Arpeggiator.h"/>
     </GROUP>
   </MAINGROUP>
   <MODULES>
