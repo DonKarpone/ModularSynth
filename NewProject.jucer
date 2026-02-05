@@ -36,9 +36,6 @@
       <FILE id="waveformSelectorCpp" name="WaveformSelector.cpp" compile="1" resource="0"
             file="Source/WaveformSelector.cpp"/>
       <FILE id="waveformSelectorH" name="WaveformSelector.h" compile="0" resource="0" file="Source/WaveformSelector.h"/>
-      <FILE id="arpeggiatorCpp" name="Arpeggiator.cpp" compile="1" resource="0"
-            file="Source/Arpeggiator.cpp"/>
-      <FILE id="arpeggiatorH" name="Arpeggiator.h" compile="0" resource="0" file="Source/Arpeggiator.h"/>
       <FILE id="hwLafCpp" name="HardwareLookAndFeel.cpp" compile="1" resource="0"
             file="Source/HardwareLookAndFeel.cpp"/>
       <FILE id="hwLafH" name="HardwareLookAndFeel.h" compile="0" resource="0" file="Source/HardwareLookAndFeel.h"/>

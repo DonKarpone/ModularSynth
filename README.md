@@ -2,6 +2,29 @@
 
 Полифонический модульный синтезатор для macOS в стиле Minimoog, построенный на JUCE.
 
+---
+
+## Что сделано
+
+- **Звуковой тракт:** три VCO (формы волны, диапазоны 32′–2′), суб-осциллятор, микшер (MIXER), огибающие ADSR для громкости (LOUDNESS COUNTER) и для модуляции фильтра (FILTER + CONTOUR), низкочастотный фильтр (CUTOFF, EMPHASIS), выход с мастер-громкостью и мягким ограничением (tanh).
+- **Управление:** TUNE, GLIDE, Mod Wheel с маршрутами Osc Mod / Filter Mod и MOD MIX, Pitch Bend с настраиваемым диапазоном (2–24 полутонов), SYNC осциллятора 1.
+- **Режимы:** полифония/моно (POLYPHONIC), заготовки Unison и Voice Detune.
+- **Пресеты:** 14 пресетов (Init, Bass, Lead, Pad, Pluck, Strings, Brass, Organ и др.), сохранение/загрузка в `.modularpreset`.
+- **Интерфейс:** панели в стиле Minimoog (ручки, колёса BEND/MOD, виртуальная клавиатура), осциллограф и индикатор уровня, визуализация огибающей, MIDI Learn для привязки CC к параметрам, кнопка A-440.
+- **Плагин:** Standalone, AU, VST3; состояние (включая MIDI Learn) сохраняется в хост.
+
+*(Арпеджиатор из проекта удалён.)*
+
+---
+
+## Скриншот
+
+Чтобы вставить скриншот синтезатора, сохраните изображение как `docs/screenshot.png` в корне репозитория — тогда ниже будет отображаться картинка:
+
+![ModularSynth](docs/screenshot.png)
+
+---
+
 ## Требования
 
 - macOS (10.15 или новее)
@@ -34,7 +57,7 @@
 
 ### Пресеты
 
-- Банк из четырёх пресетов: **Init**, **Bass**, **Lead**, **Pad**. Переключение через комбобокс **PRESET**.
+- Банк из **14 пресетов**: Init, Bass, Lead, Pad, Pluck, Strings, Brass, Organ, Synth Bass 2, Dark Pad, Bell, PWM Lead, Sub Boom, Arp Pluck. Переключение через комбобокс **PRESET**.
 - Сохранение и загрузка пользовательских пресетов в файл (кнопки Save/Load, формат `.modularpreset`).
 
 ---
@@ -61,20 +84,20 @@
 ```
 NewProject/
 ├── Source/
-│   ├── PluginProcessor.h/cpp    # Процессор: параметры, голоса, фильтр, LFO, арпеджиатор
+│   ├── PluginProcessor.h/cpp    # Процессор: параметры, голоса, фильтр, LFO
 │   ├── PluginEditor.h/cpp       # Редактор: все панели и привязка к параметрам
 │   ├── SynthVoice.h/cpp         # Один голос: осцилляторы, огибающая, портаменто
-│   ├── VoiceManager.h/cpp      # Полифония: аллокация голосов, моно/поли
+│   ├── VoiceManager.h/cpp       # Полифония: аллокация голосов, моно/поли
 │   ├── Oscillator.h/cpp         # Осциллятор с BLEP (анти-алиасинг)
 │   ├── ADSREnvelope.h/cpp       # Огибающая ADSR
-│   ├── LowPassFilter.h/cpp     # Низкочастотный фильтр
-│   ├── LFO.h/cpp                # Низкочастотный осциллятор (внутреннее использование)
-│   ├── Arpeggiator.h/cpp        # Арпеджиатор
+│   ├── LowPassFilter.h/cpp      # Низкочастотный фильтр
+│   ├── LFO.h/cpp                # Низкочастотный осциллятор (вибрато, Mod Wheel)
 │   ├── EnvelopeDisplay.h/cpp    # Визуализация огибающей
-│   ├── WaveformSelector.h/cpp  # Выбор формы волны (UI)
+│   ├── WaveformSelector.h/cpp   # Выбор формы волны (UI)
 │   └── HardwareLookAndFeel.h/cpp # Стиль ручек, колёс, панелей
+├── docs/                         # Опционально: screenshot.png для README
 ├── CMakeLists.txt
-├── NewProject.jucer             # Конфигурация Projucer
+├── NewProject.jucer              # Конфигурация Projucer
 └── README.md
 ```
 

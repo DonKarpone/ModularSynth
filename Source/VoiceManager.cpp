@@ -69,6 +69,17 @@ void VoiceManager::setEnvelopeParameters (double attack, double decay, float sus
     }
 }
 
+void VoiceManager::setFilterEnvelopeParameters (double attack, double decay, float sustain, double release)
+{
+    for (auto& voice : voices)
+    {
+        voice.getFilterEnvelope().setAttack (attack);
+        voice.getFilterEnvelope().setDecay (decay);
+        voice.getFilterEnvelope().setSustain (sustain);
+        voice.getFilterEnvelope().setRelease (release);
+    }
+}
+
 void VoiceManager::setPitchBend (float bend)
 {
     for (auto& voice : voices)
@@ -174,9 +185,7 @@ float VoiceManager::getAverageEnvelopeValue()
     {
         if (voice.isActive())
         {
-            // Get current envelope value without advancing it
-            // We'll need to add a method to get current envelope value
-            totalEnvelope += voice.getEnvelope().getCurrentValue();
+            totalEnvelope += voice.getFilterEnvelope().getCurrentValue();
             activeCount++;
         }
     }

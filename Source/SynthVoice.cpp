@@ -24,6 +24,7 @@ void SynthVoice::prepare (double newSampleRate)
     oscillator2.prepare (sampleRate);
     oscillator3.prepare (sampleRate);
     envelope.prepare (sampleRate);
+    filterEnvelope.prepare (sampleRate);
 }
 
 void SynthVoice::noteOn (int noteNumber, float velocity)
@@ -37,24 +38,36 @@ void SynthVoice::noteOn (int noteNumber, float velocity)
     if (glideTimeMs <= 0.0f || ! wasActive)
         currentFrequency = targetFrequency;
     
-    oscillator.setFrequency (currentFrequency);
+    double osc1Factor = std::pow (2.0, static_cast<double> (osc1Footage) - 1.0);
+    double osc1Freq = currentFrequency * osc1Factor * std::pow (2.0, static_cast<double> (osc1Frequency) / 12.0);
+    oscillator.setFrequency (osc1Freq);
+    oscillator.reset();
+    double osc2Freq, osc3Freq;
     if (osc1Sync)
-        oscillator.reset();
-    double osc2Freq = currentFrequency * std::pow (2.0, osc2Detune / 12.0);
+    {
+        osc2Freq = osc3Freq = osc1Freq;
+    }
+    else
+    {
+        double osc2Factor = std::pow (2.0, static_cast<double> (osc2Footage) - 1.0);
+        double osc3Factor = std::pow (2.0, static_cast<double> (osc3Footage) - 1.0);
+        osc2Freq = currentFrequency * osc2Factor * std::pow (2.0, osc2Detune / 12.0);
+        osc3Freq = currentFrequency * osc3Factor * std::pow (2.0, osc3Detune / 12.0);
+    }
     oscillator2.setFrequency (osc2Freq);
     oscillator2.reset();
-    double osc3Factor = std::pow (2.0, static_cast<double> (osc3Footage) - 1.0);
-    double osc3Freq = currentFrequency * osc3Factor * std::pow (2.0, osc3Detune / 12.0);
     oscillator3.setFrequency (osc3Freq);
     oscillator3.reset();
     
     subPhase = 0.0;
     envelope.noteOn();
+    filterEnvelope.noteOn();
 }
 
 void SynthVoice::noteOff()
 {
     envelope.noteOff();
+    filterEnvelope.noteOff();
 }
 
 bool SynthVoice::isActive() const
@@ -96,9 +109,18 @@ float SynthVoice::renderNextSample()
     double osc2Factor = std::pow (2.0, static_cast<double> (osc2Footage) - 1.0);
     double osc3Factor = std::pow (2.0, static_cast<double> (osc3Footage) - 1.0);
 
-    oscillator.setFrequency (effectiveFreq * osc1Factor * std::pow (2.0, static_cast<double> (osc1Frequency) / 12.0));
-    oscillator2.setFrequency (effectiveFreq * osc2Factor * std::pow (2.0, osc2Detune / 12.0));
-    oscillator3.setFrequency (effectiveFreq * osc3Factor * std::pow (2.0, osc3Detune / 12.0));
+    double osc1Freq = effectiveFreq * osc1Factor * std::pow (2.0, static_cast<double> (osc1Frequency) / 12.0);
+    oscillator.setFrequency (osc1Freq);
+    if (osc1Sync)
+    {
+        oscillator2.setFrequency (osc1Freq);
+        oscillator3.setFrequency (osc1Freq);
+    }
+    else
+    {
+        oscillator2.setFrequency (effectiveFreq * osc2Factor * std::pow (2.0, osc2Detune / 12.0));
+        oscillator3.setFrequency (effectiveFreq * osc3Factor * std::pow (2.0, osc3Detune / 12.0));
+    }
 
     float osc1Output = oscillator.getNextSample();
     float osc2Output = oscillator2.getNextSample();
@@ -120,6 +142,7 @@ float SynthVoice::renderNextSample()
             subPhase += twoPi;
     }
 
+    filterEnvelope.getNextSample();  // advance filter envelope (getAverageEnvelopeValue uses its current value)
     float envelopeValue = envelope.getNextSample();
     output *= envelopeValue;
     output *= (1.0f - velocityAmount + velocityAmount * currentVelocity);

@@ -37,8 +37,10 @@ public:
     /** Start playing a note. Returns true if voice was allocated. */
     bool noteOn (int noteNumber, float velocity);
     
-    /** Set envelope parameters for all voices (called from audio thread). */
+    /** Set envelope parameters for all voices (Loudness / VCA: Attack — объём увеличивается; Decay — затухает при удержании; Sustain — уровень до отпускания). */
     void setEnvelopeParameters (double attack, double decay, float sustain, double release);
+    /** Set filter envelope parameters for all voices (для модуляции фильтра CONTOUR; Attack, Decay, Sustain из блока FILTER). */
+    void setFilterEnvelopeParameters (double attack, double decay, float sustain, double release);
 
     /** Set pitch bend for all voices (-1..1, amount in semitones from setPitchBendRange). */
     void setPitchBend (float bend);
@@ -78,7 +80,7 @@ public:
     void renderNextBlock (juce::AudioBuffer<float>& buffer, int startSample, int numSamples);
 
     //==============================================================================
-    /** Get average envelope value from all active voices (for filter modulation). */
+    /** Get average filter envelope value from all active voices (for filter CONTOUR modulation). */
     float getAverageEnvelopeValue();
 
     //==============================================================================

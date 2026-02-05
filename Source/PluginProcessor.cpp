@@ -75,7 +75,7 @@ double ModularSynthAudioProcessor::getTailLengthSeconds() const
 
 int ModularSynthAudioProcessor::getNumPrograms()
 {
-    return 4;   // Init, Bass, Lead, Pad
+    return 14;  // Init, Bass, Lead, Pad + 10 additional presets
 }
 
 int ModularSynthAudioProcessor::getCurrentProgram()
@@ -85,7 +85,7 @@ int ModularSynthAudioProcessor::getCurrentProgram()
 
 void ModularSynthAudioProcessor::setCurrentProgram (int index)
 {
-    index = juce::jlimit (0, 3, index);
+    index = juce::jlimit (0, 13, index);
     if (index == currentProgram)
         return;
     currentProgram = index;
@@ -113,6 +113,9 @@ void ModularSynthAudioProcessor::setCurrentProgram (int index)
             setParam (attackParamId, 0.01f);
             setParam (decayParamId, 0.3f);
             setParam (sustainParamId, 70.0f);
+            setParam (loudnessAttackParamId, 0.01f);
+            setParam (loudnessDecayParamId, 0.3f);
+            setParam (loudnessSustainParamId, 70.0f);
             setParam (waveformParamId, 0.0f);   // Sine
             setParam (osc1FootageParamId, 1);   // 16′ (индекс 1)
             setParam (osc2MixParamId, 0.0f);   // только OSC 1
@@ -130,6 +133,9 @@ void ModularSynthAudioProcessor::setCurrentProgram (int index)
             setParam (attackParamId, 0.01f);
             setParam (decayParamId, 0.35f);
             setParam (sustainParamId, 45.0f);
+            setParam (loudnessAttackParamId, 0.01f);
+            setParam (loudnessDecayParamId, 0.35f);
+            setParam (loudnessSustainParamId, 45.0f);
             setParam (amplitudeParamId, 0.75f);
             break;
         case 2: // Lead — яркий, 16′, Saw + Square, открытый фильтр
@@ -142,6 +148,9 @@ void ModularSynthAudioProcessor::setCurrentProgram (int index)
             setParam (attackParamId, 0.01f);
             setParam (decayParamId, 0.25f);
             setParam (sustainParamId, 65.0f);
+            setParam (loudnessAttackParamId, 0.01f);
+            setParam (loudnessDecayParamId, 0.25f);
+            setParam (loudnessSustainParamId, 65.0f);
             break;
         case 3: // Pad — мягкий, 16′, Sine + Tri, длинная огибающая
             setParam (waveformParamId, 0.0f);   // Sine
@@ -152,7 +161,163 @@ void ModularSynthAudioProcessor::setCurrentProgram (int index)
             setParam (attackParamId, 0.6f);
             setParam (decayParamId, 0.7f);
             setParam (sustainParamId, 70.0f);
+            setParam (loudnessAttackParamId, 0.6f);
+            setParam (loudnessDecayParamId, 0.7f);
+            setParam (loudnessSustainParamId, 70.0f);
             setParam (filterCutoffParamId, 95.0f);
+            break;
+        case 4: // Pluck — короткий щипок, 8′, яркий
+            setParam (waveformParamId, 2.0f);   // Square
+            setParam (osc1FootageParamId, 2);   // 8′
+            setParam (osc2MixParamId, 0.0f);
+            setParam (osc3MixParamId, 0.0f);
+            setParam (subOscMixParamId, 0.0f);
+            setParam (attackParamId, 0.005f);
+            setParam (decayParamId, 0.15f);
+            setParam (sustainParamId, 0.0f);
+            setParam (loudnessAttackParamId, 0.005f);
+            setParam (loudnessDecayParamId, 0.15f);
+            setParam (loudnessSustainParamId, 0.0f);
+            setParam (filterCutoffParamId, 90.0f);
+            setParam (filterResonanceParamId, 2.0f);
+            break;
+        case 5: // Strings — медленный attack, Sine + Triangle, средний фильтр
+            setParam (waveformParamId, 0.0f);   // Sine
+            setParam (waveform2ParamId, 3.0f); // Triangle
+            setParam (osc1FootageParamId, 1);   // 16′
+            setParam (osc2MixParamId, 0.5f);
+            setParam (osc2DetuneParamId, 3.0f);
+            setParam (attackParamId, 0.4f);
+            setParam (decayParamId, 0.5f);
+            setParam (sustainParamId, 75.0f);
+            setParam (loudnessAttackParamId, 0.4f);
+            setParam (loudnessDecayParamId, 0.5f);
+            setParam (loudnessSustainParamId, 75.0f);
+            setParam (filterCutoffParamId, 72.0f);
+            setParam (glideTimeParamId, 80.0f);
+            break;
+        case 6: // Brass — пилообразный, яркий фильтр, средняя огибающая
+            setParam (waveformParamId, 1.0f);   // Saw
+            setParam (waveform2ParamId, 2.0f); // Square
+            setParam (osc1FootageParamId, 1);   // 16′
+            setParam (osc2MixParamId, 0.3f);
+            setParam (osc2DetuneParamId, -5.0f);
+            setParam (attackParamId, 0.02f);
+            setParam (decayParamId, 0.2f);
+            setParam (sustainParamId, 70.0f);
+            setParam (loudnessAttackParamId, 0.02f);
+            setParam (loudnessDecayParamId, 0.2f);
+            setParam (loudnessSustainParamId, 70.0f);
+            setParam (filterCutoffParamId, 100.0f);
+            setParam (filterResonanceParamId, 1.5f);
+            break;
+        case 7: // Organ — синус, длинный sustain, минимум attack
+            setParam (waveformParamId, 0.0f);   // Sine
+            setParam (osc1FootageParamId, 1);   // 16′
+            setParam (osc2MixParamId, 0.0f);
+            setParam (osc3MixParamId, 0.0f);
+            setParam (subOscMixParamId, 0.0f);
+            setParam (attackParamId, 0.01f);
+            setParam (decayParamId, 0.1f);
+            setParam (sustainParamId, 100.0f);
+            setParam (loudnessAttackParamId, 0.01f);
+            setParam (loudnessDecayParamId, 0.1f);
+            setParam (loudnessSustainParamId, 100.0f);
+            setParam (filterCutoffParamId, 127.0f);
+            break;
+        case 8: // Synth Bass 2 — 32′, квадрат, больше резонанса
+            setParam (waveformParamId, 2.0f);   // Square
+            setParam (osc1FootageParamId, 0);   // 32′
+            setParam (osc2FootageParamId, 0);
+            setParam (osc2MixParamId, 0.25f);
+            setParam (osc2DetuneParamId, 8.0f);
+            setParam (subOscMixParamId, 0.4f);
+            setParam (filterCutoffParamId, 35.0f);
+            setParam (filterResonanceParamId, 3.0f);
+            setParam (attackParamId, 0.01f);
+            setParam (decayParamId, 0.3f);
+            setParam (sustainParamId, 50.0f);
+            setParam (loudnessAttackParamId, 0.01f);
+            setParam (loudnessDecayParamId, 0.3f);
+            setParam (loudnessSustainParamId, 50.0f);
+            break;
+        case 9: // Dark Pad — тёмный фильтр, медленный attack, треугольник
+            setParam (waveformParamId, 3.0f);   // Triangle
+            setParam (waveform2ParamId, 0.0f);  // Sine
+            setParam (osc1FootageParamId, 1);   // 16′
+            setParam (osc2MixParamId, 0.35f);
+            setParam (osc2DetuneParamId, 4.0f);
+            setParam (attackParamId, 0.8f);
+            setParam (decayParamId, 0.9f);
+            setParam (sustainParamId, 75.0f);
+            setParam (loudnessAttackParamId, 0.8f);
+            setParam (loudnessDecayParamId, 0.9f);
+            setParam (loudnessSustainParamId, 75.0f);
+            setParam (filterCutoffParamId, 38.0f);
+            break;
+        case 10: // Bell — высокий регистр 4′, быстрый decay
+            setParam (waveformParamId, 0.0f);   // Sine
+            setParam (waveform2ParamId, 3.0f);  // Triangle
+            setParam (osc1FootageParamId, 3);   // 4′
+            setParam (osc2FootageParamId, 4);   // 2′
+            setParam (osc2MixParamId, 0.45f);
+            setParam (osc2DetuneParamId, 12.0f);
+            setParam (attackParamId, 0.002f);
+            setParam (decayParamId, 0.4f);
+            setParam (sustainParamId, 20.0f);
+            setParam (loudnessAttackParamId, 0.002f);
+            setParam (loudnessDecayParamId, 0.4f);
+            setParam (loudnessSustainParamId, 20.0f);
+            setParam (filterCutoffParamId, 110.0f);
+            break;
+        case 11: // PWM Lead — квадрат + пила, детун, открытый фильтр
+            setParam (waveformParamId, 1.0f);   // Saw
+            setParam (waveform2ParamId, 2.0f); // Square
+            setParam (osc1FootageParamId, 1);   // 16′
+            setParam (osc2MixParamId, 0.5f);
+            setParam (osc2DetuneParamId, 9.0f);
+            setParam (filterCutoffParamId, 105.0f);
+            setParam (filterResonanceParamId, 1.0f);
+            setParam (attackParamId, 0.015f);
+            setParam (decayParamId, 0.2f);
+            setParam (sustainParamId, 68.0f);
+            setParam (loudnessAttackParamId, 0.015f);
+            setParam (loudnessDecayParamId, 0.2f);
+            setParam (loudnessSustainParamId, 68.0f);
+            setParam (unisonParamId, 1.0f);
+            setParam (voiceDetuneParamId, 8.0f);
+            break;
+        case 12: // Sub Boom — 32′, тяжёлый sub, очень тёмный
+            setParam (waveformParamId, 1.0f);   // Saw
+            setParam (osc1FootageParamId, 0);   // 32′
+            setParam (osc2MixParamId, 0.0f);
+            setParam (osc3MixParamId, 0.0f);
+            setParam (subOscMixParamId, 0.85f);
+            setParam (filterCutoffParamId, 22.0f);
+            setParam (filterResonanceParamId, 4.0f);
+            setParam (attackParamId, 0.02f);
+            setParam (decayParamId, 0.4f);
+            setParam (sustainParamId, 40.0f);
+            setParam (loudnessAttackParamId, 0.02f);
+            setParam (loudnessDecayParamId, 0.4f);
+            setParam (loudnessSustainParamId, 40.0f);
+            setParam (polyphonicParamId, 0.0f);  // mono sub
+            break;
+        case 13: // Arp Pluck — плаки, 16′, треугольник, короткий decay
+            setParam (waveformParamId, 3.0f);   // Triangle
+            setParam (osc1FootageParamId, 1);   // 16′
+            setParam (osc2MixParamId, 0.2f);
+            setParam (osc2DetuneParamId, 6.0f);
+            setParam (osc2FootageParamId, 2);   // 8′
+            setParam (attackParamId, 0.003f);
+            setParam (decayParamId, 0.12f);
+            setParam (sustainParamId, 10.0f);
+            setParam (loudnessAttackParamId, 0.003f);
+            setParam (loudnessDecayParamId, 0.12f);
+            setParam (loudnessSustainParamId, 10.0f);
+            setParam (filterCutoffParamId, 78.0f);
+            setParam (filterResonanceParamId, 2.5f);
+            setParam (glideTimeParamId, 25.0f);
             break;
         default:
             break;
@@ -161,12 +326,22 @@ void ModularSynthAudioProcessor::setCurrentProgram (int index)
 
 const juce::String ModularSynthAudioProcessor::getProgramName (int index)
 {
-    switch (juce::jlimit (0, 3, index))
+    switch (juce::jlimit (0, 13, index))
     {
-        case 0: return "Init";
-        case 1: return "Bass";
-        case 2: return "Lead";
-        case 3: return "Pad";
+        case 0:  return "Init";
+        case 1:  return "Bass";
+        case 2:  return "Lead";
+        case 3:  return "Pad";
+        case 4:  return "Pluck";
+        case 5:  return "Strings";
+        case 6:  return "Brass";
+        case 7:  return "Organ";
+        case 8:  return "Synth Bass 2";
+        case 9:  return "Dark Pad";
+        case 10: return "Bell";
+        case 11: return "PWM Lead";
+        case 12: return "Sub Boom";
+        case 13: return "Arp Pluck";
         default: return "Init";
     }
 }
@@ -192,11 +367,10 @@ juce::StringArray ModularSynthAudioProcessor::getParameterIdsForReset() const
         tuneParamId, glideTimeParamId, modMixParamId, oscModToggleParamId, filterModToggleParamId, modWheelParamId,
         subOscMixParamId, amplitudeParamId,
         attackParamId, decayParamId, sustainParamId,
+        loudnessAttackParamId, loudnessDecayParamId, loudnessSustainParamId,
         filterCutoffParamId, filterResonanceParamId, adsrToFilterParamId,
         pitchBendParamId, pitchBendRangeParamId, masterVolumeParamId,
-        unisonParamId, voiceDetuneParamId, polyphonicParamId,
-        arpEnabledParamId, arpPatternParamId, arpTempoParamId, arpGateTimeParamId,
-        arpOctaveRangeParamId, arpChordTypeParamId, arpKeyRootParamId
+        unisonParamId, voiceDetuneParamId, polyphonicParamId
     );
 }
 
@@ -374,6 +548,26 @@ juce::AudioProcessorValueTreeState::ParameterLayout ModularSynthAudioProcessor::
         70.0f  // Default: 70% — чёткий устойчивый тон
     ));
     
+    // Loudness Counter (VCA envelope): Attack — объём постепенно увеличивается; Decay — объём затухает при удержании; Sustain — уровень до отпускания
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (
+        loudnessAttackParamId,
+        "Loudness Attack",
+        juce::NormalisableRange<float> (0.0f, 10.0f, 0.01f, 0.3f),
+        0.01f  // Default: 10 ms
+    ));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (
+        loudnessDecayParamId,
+        "Loudness Decay",
+        juce::NormalisableRange<float> (0.0f, 10.0f, 0.01f, 0.3f),
+        0.3f  // Default: 0.3 s
+    ));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (
+        loudnessSustainParamId,
+        "Loudness Sustain",
+        juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f),
+        70.0f  // Default: 70%
+    ));
+    
     // Filter parameters (cutoff, emphasis/resonance)
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         filterCutoffParamId,
@@ -438,55 +632,6 @@ juce::AudioProcessorValueTreeState::ParameterLayout ModularSynthAudioProcessor::
         true  // Default: polyphonic
     ));
     
-    // Arpeggiator parameters
-    params.push_back (std::make_unique<juce::AudioParameterBool> (
-        arpEnabledParamId,
-        "Arpeggiator Enabled",
-        false  // Default: off
-    ));
-    
-    params.push_back (std::make_unique<juce::AudioParameterChoice> (
-        arpPatternParamId,
-        "Arpeggiator Pattern",
-        juce::StringArray ("Up", "Down", "UpDown", "DownUp", "Random", "Chord"),
-        0  // Default: Up
-    ));
-    
-    params.push_back (std::make_unique<juce::AudioParameterFloat> (
-        arpTempoParamId,
-        "Arpeggiator Tempo",
-        juce::NormalisableRange<float> (20.0f, 300.0f, 1.0f),
-        120.0f  // Default: 120 BPM
-    ));
-    
-    params.push_back (std::make_unique<juce::AudioParameterFloat> (
-        arpGateTimeParamId,
-        "Arpeggiator Gate Time",
-        juce::NormalisableRange<float> (0.1f, 1.0f, 0.01f),
-        0.5f  // Default: 50%
-    ));
-    
-    params.push_back (std::make_unique<juce::AudioParameterInt> (
-        arpOctaveRangeParamId,
-        "Arpeggiator Octave Range",
-        1, 4,
-        1  // Default: 1 octave
-    ));
-    
-    params.push_back (std::make_unique<juce::AudioParameterChoice> (
-        arpChordTypeParamId,
-        "Arpeggiator Chord Type",
-        juce::StringArray ("Major", "Minor", "Dim", "Aug", "Sus2", "Sus4", "Maj7", "Min7", "Dom7"),
-        0  // Default: Major
-    ));
-    
-    params.push_back (std::make_unique<juce::AudioParameterInt> (
-        arpKeyRootParamId,
-        "Arpeggiator Key Root",
-        0, 11,
-        0  // Default: C
-    ));
-    
     return { params.begin(), params.end() };
 }
 
@@ -505,8 +650,6 @@ void ModularSynthAudioProcessor::prepareToPlay (double sampleRate, int samplesPe
     lfo.prepare (sampleRate);
     lfo.setFrequency (1.0f);
     lfo.setDepth (1.0f);
-    arpeggiator.prepare (sampleRate);
-    
 }
 
 void ModularSynthAudioProcessor::releaseResources()
@@ -540,76 +683,134 @@ bool ModularSynthAudioProcessor::isBusesLayoutSupported (const BusesLayout& layo
 }
 #endif
 
+uint32_t ModularSynthAudioProcessor::makeCCKey (int midiChannel, int controllerNumber)
+{
+    return (static_cast<uint32_t> (juce::jlimit (0, 15, midiChannel)) << 8)
+         | static_cast<uint32_t> (juce::jlimit (0, 127, controllerNumber));
+}
+
+void ModularSynthAudioProcessor::setMidiLearnMode (bool on)
+{
+    midiLearnMode.store (on);
+    if (! on)
+    {
+        juce::ScopedLock sl (midiLearnLock);
+        midiLearnTargetParamId.clear();
+    }
+}
+
+void ModularSynthAudioProcessor::setMidiLearnTarget (const juce::String& paramId)
+{
+    juce::ScopedLock sl (midiLearnLock);
+    midiLearnTargetParamId = paramId;
+}
+
+void ModularSynthAudioProcessor::stopNote (int noteNumber)
+{
+    voiceManager.noteOff (noteNumber);
+}
+
 void ModularSynthAudioProcessor::processMidiMessages (juce::MidiBuffer& midiMessages)
 {
-    // Update arpeggiator parameters
-    auto* arpEnabledParam = parameters.getRawParameterValue (arpEnabledParamId);
-    auto* arpPatternParam = parameters.getRawParameterValue (arpPatternParamId);
-    auto* arpTempoParam = parameters.getRawParameterValue (arpTempoParamId);
-    auto* arpGateTimeParam = parameters.getRawParameterValue (arpGateTimeParamId);
-    auto* arpOctaveRangeParam = parameters.getRawParameterValue (arpOctaveRangeParamId);
-    auto* arpChordTypeParam = parameters.getRawParameterValue (arpChordTypeParamId);
-    auto* arpKeyRootParam = parameters.getRawParameterValue (arpKeyRootParamId);
-    
-    if (arpEnabledParam != nullptr)
-        arpeggiator.setEnabled (*arpEnabledParam > 0.5f);
-    if (arpPatternParam != nullptr)
-        arpeggiator.setPattern (static_cast<Arpeggiator::Pattern> (static_cast<int> (std::round (*arpPatternParam))));
-    if (arpTempoParam != nullptr)
-        arpeggiator.setTempo (static_cast<double> (*arpTempoParam));
-    if (arpGateTimeParam != nullptr)
-        arpeggiator.setGateTime (*arpGateTimeParam);
-    if (arpOctaveRangeParam != nullptr)
-        arpeggiator.setOctaveRange (static_cast<int> (*arpOctaveRangeParam));
-    if (arpChordTypeParam != nullptr)
-        arpeggiator.setChordType (static_cast<Arpeggiator::ChordType> (static_cast<int> (std::round (*arpChordTypeParam))));
-    if (arpKeyRootParam != nullptr)
-        arpeggiator.setKeyRoot (static_cast<int> (*arpKeyRootParam));
-    
+    // Один проход в порядке времени (MidiBuffer в JUCE уже отсортирован по sample position).
     for (const auto metadata : midiMessages)
     {
         auto message = metadata.getMessage();
-        
-        // Handle Note On (including velocity=0 which is Note Off)
-        if (message.isNoteOn())
+        if (message.isNoteOn() && message.getFloatVelocity() > 0.0f)
         {
             int noteNumber = message.getNoteNumber();
             float velocity = message.getFloatVelocity();
-            
-            // Some MIDI devices send Note On with velocity=0 instead of Note Off
-            if (velocity == 0.0f)
-            {
-                voiceManager.noteOff (noteNumber);
-                // Remove from held notes
-                heldNotes.erase (std::remove (heldNotes.begin(), heldNotes.end(), noteNumber), heldNotes.end());
-            }
-            else
-            {
-                // Add to held notes if not already present
-                if (std::find (heldNotes.begin(), heldNotes.end(), noteNumber) == heldNotes.end())
-                    heldNotes.push_back (noteNumber);
-                
-                // If arpeggiator is off, play note directly
-                // Снижаем velocity, чтобы виртуальная клавиатура (и горячий MIDI) не давали перегруз
-                if (! arpeggiator.getEnabled())
-                {
-                    float velocityScaled = velocity * 0.78f;
-                    lastNoteOnVelocity = velocityScaled;
-                    voiceManager.noteOn (noteNumber, velocityScaled);
-                }
-            }
+            float velocityScaled = velocity * 0.78f;
+            lastNoteOnVelocity = velocityScaled;
+            voiceManager.noteOn (noteNumber, velocityScaled);
+        }
+        else if (message.isNoteOn() && message.getFloatVelocity() == 0.0f)
+        {
+            int noteNumber = message.getNoteNumber();
+            voiceManager.noteOff (noteNumber);
         }
         else if (message.isNoteOff())
         {
             int noteNumber = message.getNoteNumber();
             voiceManager.noteOff (noteNumber);
-            // Remove from held notes
-            heldNotes.erase (std::remove (heldNotes.begin(), heldNotes.end(), noteNumber), heldNotes.end());
         }
         else if (message.isAllNotesOff() || message.isAllSoundOff())
         {
             voiceManager.allNotesOff();
-            heldNotes.clear();
+        }
+        else if (message.isController())
+        {
+            const int channel = message.getChannel();
+            const int cc = message.getControllerNumber();
+            const int value = message.getControllerValue();
+            const uint32_t key = makeCCKey (channel, cc);
+
+            juce::String targetParamId;
+            {
+                juce::ScopedLock sl (midiLearnLock);
+                targetParamId = midiLearnTargetParamId;
+            }
+
+            if (midiLearnMode.load() && targetParamId.isNotEmpty())
+            {
+                juce::ScopedLock sl (midiLearnLock);
+                midiCCToParamMap[key] = targetParamId;
+                midiLearnTargetParamId.clear();
+            }
+            else
+            {
+                juce::String paramId;
+                {
+                    juce::ScopedLock sl (midiLearnLock);
+                    auto it = midiCCToParamMap.find (key);
+                    if (it != midiCCToParamMap.end())
+                        paramId = it->second;
+                }
+                if (paramId.isNotEmpty())
+                {
+                    auto* param = parameters.getParameter (paramId);
+                    if (param != nullptr)
+                    {
+                        const float normalized = static_cast<float> (value) / 127.0f;
+                        param->setValueNotifyingHost (normalized);
+                    }
+                }
+            }
+        }
+        else if (message.isPitchWheel())
+        {
+            const int channel = message.getChannel();
+            const int value = message.getPitchWheelValue();  // 0–16383, центр 8192
+            juce::String targetParamId;
+            {
+                juce::ScopedLock sl (midiLearnLock);
+                targetParamId = midiLearnTargetParamId;
+            }
+            if (midiLearnMode.load() && targetParamId.isNotEmpty())
+            {
+                juce::ScopedLock sl (midiLearnLock);
+                midiPitchBendToParamMap[channel] = targetParamId;
+                midiLearnTargetParamId.clear();
+            }
+            else
+            {
+                juce::String paramId;
+                {
+                    juce::ScopedLock sl (midiLearnLock);
+                    auto it = midiPitchBendToParamMap.find (channel);
+                    if (it != midiPitchBendToParamMap.end())
+                        paramId = it->second;
+                }
+                if (paramId.isNotEmpty())
+                {
+                    auto* param = parameters.getParameter (paramId);
+                    if (param != nullptr)
+                    {
+                        const float bend = (value / 16383.0f - 0.5f) * 2.0f;  // -1..1
+                        param->setValueNotifyingHost (param->convertTo0to1 (bend));
+                    }
+                }
+            }
         }
     }
 }
@@ -632,55 +833,11 @@ void ModularSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     juce::MidiBuffer virtualKeyboardMidi;
     midiKeyboardState.processNextMidiBuffer (virtualKeyboardMidi, 0, buffer.getNumSamples(), true);
     
-    // Merge virtual keyboard MIDI with incoming MIDI
-    midiMessages.addEvents (virtualKeyboardMidi, 0, -1, 0);
-    
+    // Merge virtual keyboard MIDI with incoming MIDI (явный диапазон — в JUCE -1 может не копировать события)
+    midiMessages.addEvents (virtualKeyboardMidi, 0, buffer.getNumSamples(), 0);
+
     // Process MIDI messages
     processMidiMessages (midiMessages);
-    
-    // Process arpeggiator if enabled (check timing for each sample in block)
-    if (arpeggiator.getEnabled() && ! heldNotes.empty())
-    {
-        // Check multiple times per block for accurate timing
-        int samplesPerBlock = buffer.getNumSamples();
-        for (int i = 0; i < samplesPerBlock; ++i)
-        {
-            if (arpeggiator.shouldTriggerNextNote())
-            {
-                // Turn off previous arp note
-                if (currentArpNote >= 0)
-                {
-                    voiceManager.noteOff (currentArpNote);
-                }
-                
-                // Get next note from arpeggiator
-                int nextNote = arpeggiator.getNextNote (heldNotes);
-                
-                if (nextNote >= 0)
-                {
-                    currentArpNote = nextNote;
-                    
-                    // Handle chord mode (no allocation: fill chordNotesBuffer)
-                    if (arpeggiator.getPattern() == Arpeggiator::Chord)
-                    {
-                        arpeggiator.getChordNotes (heldNotes[0], chordNotesBuffer);
-                        for (int chordNote : chordNotesBuffer)
-                            voiceManager.noteOn (chordNote, 0.8f);
-                    }
-                    else
-                    {
-                        voiceManager.noteOn (nextNote, 0.8f);  // Fixed velocity for arp
-                    }
-                }
-            }
-        }
-    }
-    else if (! arpeggiator.getEnabled() && currentArpNote >= 0)
-    {
-        // Turn off arp note when arp is disabled
-        voiceManager.noteOff (currentArpNote);
-        currentArpNote = -1;
-    }
     
     // Update oscillator parameters for all voices
     auto* waveformParam = parameters.getRawParameterValue (waveformParamId);
@@ -754,15 +911,24 @@ void ModularSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
             voice.setSubOscMix (static_cast<float> (*subOscParam));
     }
     
-    // Update envelope parameters for all voices (must be done before rendering)
+    // Loudness Counter (VCA envelope): Attack — объём постепенно увеличивается; Decay — затухает при удержании; Sustain — уровень до отпускания
+    auto* loudnessAttackParam = parameters.getRawParameterValue (loudnessAttackParamId);
+    auto* loudnessDecayParam = parameters.getRawParameterValue (loudnessDecayParamId);
+    auto* loudnessSustainParam = parameters.getRawParameterValue (loudnessSustainParamId);
+    const float defaultRelease = 0.3f;
+    if (loudnessAttackParam != nullptr && loudnessDecayParam != nullptr && loudnessSustainParam != nullptr)
+    {
+        float loudnessSustainNorm = (*loudnessSustainParam) / 100.0f;
+        voiceManager.setEnvelopeParameters (*loudnessAttackParam, *loudnessDecayParam, loudnessSustainNorm, defaultRelease);
+    }
+    // Filter envelope (для модуляции фильтра CONTOUR): Attack, Decay, Sustain из блока FILTER
     auto* attackParam = parameters.getRawParameterValue (attackParamId);
     auto* decayParam = parameters.getRawParameterValue (decayParamId);
     auto* sustainParam = parameters.getRawParameterValue (sustainParamId);
-    const float defaultRelease = 0.3f;
     if (attackParam != nullptr && decayParam != nullptr && sustainParam != nullptr)
     {
-        float sustainNormalized = (*sustainParam) / 100.0f;
-        voiceManager.setEnvelopeParameters (*attackParam, *decayParam, sustainNormalized, defaultRelease);
+        float sustainNorm = (*sustainParam) / 100.0f;
+        voiceManager.setFilterEnvelopeParameters (*attackParam, *decayParam, sustainNorm, defaultRelease);
     }
     
     // Pitch Bend (Minimoog-style wheel): -1..1, range 2–24 semitones
@@ -822,7 +988,8 @@ void ModularSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     if (filterCutoffParam != nullptr)
     {
         float nordValue = static_cast<float> (*filterCutoffParam);
-        baseCutoff = 20.0f * std::pow (1000.0f, nordValue / 127.0f);
+        // Более яркая кривая (как MINI V3): середина шкалы ≈ 2.8 kHz, верх — 20 kHz
+        baseCutoff = 20.0f * std::pow (20000.0f, nordValue / 127.0f);
     }
     float baseCutoffTracked = baseCutoff;  // key track removed
     const float lfoToFilterAmount = 0.0f;
@@ -857,14 +1024,15 @@ void ModularSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     float resonance = 0.1f + resonanceParam * 0.99f;  // Map 0..10 to ~0.1..1.0 (safe Q)
     filter.setResonance (resonance);
     
-    // Render polyphonic voices
+    // Рендер голосов в аудио-буфер. Этот buffer — единственный выход: именно он идёт в Output (колонки).
+    // MIDI никуда не выводится; ноты (с клавиш/арпа) только запускают голоса, звук пишется сюда.
     float baseAmplitude = (amplitudeParam != nullptr) ? static_cast<float> (*amplitudeParam) : 0.7f;
-    
-    // Render all voices
     voiceManager.renderNextBlock (buffer, 0, buffer.getNumSamples());
     
     // Apply amplitude scaling
     buffer.applyGain (baseAmplitude);
+    // Лёгкий драйв перед фильтром — звук сочнее и теплее (как MINI V3)
+    buffer.applyGain (1.15f);
     
     // Apply filter (Drive/Pan removed from Modifier)
     filter.processBlock (buffer, 0, buffer.getNumSamples());
@@ -878,12 +1046,13 @@ void ModularSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
         buffer.applyGain (gain);
     }
 
-    // Мягкое ограничение выхода, чтобы не было перегрузки при нажатии на виртуальную клавиатуру
+    // Мягкое ограничение выхода: лёгкая «аналоговая» насыщенность для яркого сочного звука (как MINI V3)
+    const float saturationDrive = 1.2f;
     for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
     {
         auto* ptr = buffer.getWritePointer (ch);
         for (int i = 0; i < buffer.getNumSamples(); ++i)
-            ptr[i] = std::tanh (ptr[i]);
+            ptr[i] = std::tanh (ptr[i] * saturationDrive);
     }
 
     // Пиковый уровень для индикатора (быстрый подъём, плавное затухание)
@@ -931,23 +1100,69 @@ juce::AudioProcessorEditor* ModularSynthAudioProcessor::createEditor()
 //==============================================================================
 void ModularSynthAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    // Save plugin state (parameters)
     auto state = parameters.copyState();
-    std::unique_ptr<juce::XmlElement> xml (state.createXml());
-    copyXmlToBinary (*xml, destData);
+    std::unique_ptr<juce::XmlElement> paramsXml (state.createXml());
+    juce::XmlElement root ("ModularSynthState");
+    root.addChildElement (paramsXml.release());
+
+    juce::XmlElement midiNode ("MidiLearn");
+    {
+        juce::ScopedLock sl (midiLearnLock);
+        for (const auto& pair : midiCCToParamMap)
+        {
+            auto* e = new juce::XmlElement ("map");
+            e->setAttribute ("ch", static_cast<int> (pair.first >> 8));
+            e->setAttribute ("cc", static_cast<int> (pair.first & 0xFF));
+            e->setAttribute ("param", pair.second);
+            midiNode.addChildElement (e);
+        }
+        for (const auto& pair : midiPitchBendToParamMap)
+        {
+            auto* e = new juce::XmlElement ("pb");
+            e->setAttribute ("ch", pair.first);
+            e->setAttribute ("param", pair.second);
+            midiNode.addChildElement (e);
+        }
+    }
+    root.addChildElement (new juce::XmlElement (midiNode));
+
+    copyXmlToBinary (root, destData);
 }
 
 void ModularSynthAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
-    // Restore plugin state
     std::unique_ptr<juce::XmlElement> xmlState (getXmlFromBinary (data, sizeInBytes));
-    
-    if (xmlState.get() != nullptr)
+
+    if (xmlState.get() == nullptr)
+        return;
+
+    if (xmlState->getTagName() == "ModularSynthState")
     {
-        if (xmlState->hasTagName (parameters.state.getType()))
+        auto* paramsChild = xmlState->getChildElement (0);
+        if (paramsChild != nullptr)
+            parameters.replaceState (juce::ValueTree::fromXml (*paramsChild));
+
+        auto* midiNode = xmlState->getChildByName ("MidiLearn");
+        if (midiNode != nullptr)
         {
-            parameters.replaceState (juce::ValueTree::fromXml (*xmlState));
+            juce::ScopedLock sl (midiLearnLock);
+            midiCCToParamMap.clear();
+            midiPitchBendToParamMap.clear();
+            for (auto* e : midiNode->getChildIterator())
+            {
+                if (e->getTagName() == "pb" && e->hasAttribute ("ch") && e->hasAttribute ("param"))
+                    midiPitchBendToParamMap[e->getIntAttribute ("ch")] = e->getStringAttribute ("param");
+                else if (e->hasAttribute ("ch") && e->hasAttribute ("cc") && e->hasAttribute ("param"))
+                {
+                    const uint32_t key = makeCCKey (e->getIntAttribute ("ch"), e->getIntAttribute ("cc"));
+                    midiCCToParamMap[key] = e->getStringAttribute ("param");
+                }
+            }
         }
+    }
+    else if (xmlState->hasTagName (parameters.state.getType()))
+    {
+        parameters.replaceState (juce::ValueTree::fromXml (*xmlState));
     }
 }
 

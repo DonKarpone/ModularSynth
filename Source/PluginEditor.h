@@ -85,26 +85,9 @@ private:
     juce::Slider modWheelSlider;
     juce::ToggleButton unisonToggle;
     juce::ToggleButton polyphonicToggle;
-    juce::TextButton a440Button;
+    juce::ToggleButton a440Button;
+    bool a440Playing = false;
 
-    // Arpeggiator controls
-    juce::ToggleButton arpEnabledButton;
-    juce::ComboBox arpPatternComboBox;
-    juce::Slider arpTempoSlider;
-    juce::Slider arpGateTimeSlider;
-    juce::Slider arpOctaveRangeSlider;
-    juce::ComboBox arpChordTypeComboBox;
-    juce::ComboBox arpKeyRootComboBox;
-    
-    juce::Label arpEnabledLabel;
-    juce::Label arpPatternLabel;
-    juce::Label arpTempoLabel;
-    juce::Label arpGateTimeLabel;
-    juce::Label arpOctaveRangeLabel;
-    juce::Label arpChordTypeLabel;
-    juce::Label arpKeyRootLabel;
-    juce::Label arpSectionLabel;
-    
     juce::Label waveformLabel;
     juce::Label waveform2Label;
     juce::Label waveform3Label;
@@ -139,6 +122,17 @@ private:
     juce::Label pitchBendRangeLabel;
     juce::Label modWheelLabel;
 
+    // MIDI Learn (привязка CC к параметрам без DAW)
+    juce::ToggleButton midiLearnButton;
+    juce::Label midiLearnLabel;
+    class MidiLearnTargetListener : public juce::MouseListener
+    {
+    public:
+        ModularSynthAudioProcessor* proc = nullptr;
+        void mouseDown (const juce::MouseEvent& e) override;
+    };
+    MidiLearnTargetListener midiLearnTargetListener;
+
     // Банк пресетов: Init / Bass / Lead / Pad + сохранение/загрузка в файл
     juce::ComboBox presetComboBox;
     juce::Label presetLabel;
@@ -164,7 +158,7 @@ private:
     juce::ToggleButton filterModToggle;   // Filter Modulation
     juce::Label oscModLabel;
     juce::Label filterModLabel;
-    
+
     // Virtual MIDI keyboard
     std::unique_ptr<juce::MidiKeyboardComponent> midiKeyboard;
     
@@ -199,15 +193,6 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> unisonAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> voiceDetuneAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> polyphonicAttachment;
-    
-    // Arpeggiator attachments
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> arpEnabledAttachment;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> arpPatternAttachment;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> arpTempoAttachment;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> arpGateTimeAttachment;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> arpOctaveRangeAttachment;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> arpChordTypeAttachment;
-    // arpKeyRoot handled via callback (Int parameter)
     
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ModularSynthAudioProcessorEditor)
 };

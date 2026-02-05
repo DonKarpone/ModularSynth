@@ -56,6 +56,8 @@ public:
     Oscillator& getOscillator2() { return oscillator2; }
     Oscillator& getOscillator3() { return oscillator3; }
     ADSREnvelope& getEnvelope() { return envelope; }
+    /** Filter envelope (для модуляции фильтра CONTOUR); среднее по голосам используется в getAverageEnvelopeValue(). */
+    ADSREnvelope& getFilterEnvelope() { return filterEnvelope; }
     
     /** Set the mix level for oscillator 2 (0.0 = only osc1, 1.0 = only osc2, 0.5 = equal mix). */
     void setOsc2Mix (float mix) { osc2Mix = juce::jlimit (0.0f, 1.0f, mix); }
@@ -64,11 +66,11 @@ public:
     
     /** Set the frequency offset for oscillator 1 (in semitones). */
     void setOsc1Frequency (float semitones) { osc1Frequency = juce::jlimit (-12.0f, 12.0f, semitones); }
-    /** Osc 1 SYNC: when true, reset oscillator phase on note-on; when false, free-running. */
+    /** Frequency Sync: when true, OSC-2 and OSC-3 match OSC-1 pitch; when false, use Coarse detune. */
     void setOsc1Sync (bool syncOn) { osc1Sync = syncOn; }
-    /** Set the detune amount for oscillator 2 (in semitones). */
+    /** Coarse: detune oscillator 2 (semitones); ignored when Frequency Sync is on. */
     void setOsc2Detune (float semitones) { osc2Detune = semitones; }
-    /** Set the detune amount for oscillator 3 (in semitones). */
+    /** Coarse: detune oscillator 3 (semitones); ignored when Frequency Sync is on. */
     void setOsc3Detune (float semitones) { osc3Detune = semitones; }
     
     /** Footage для осциллятора (Minimoog 32′–2′): 0=32′, 1=16′, 2=8′, 3=4′, 4=2′. */
@@ -104,7 +106,8 @@ private:
     Oscillator oscillator;
     Oscillator oscillator2;
     Oscillator oscillator3;  // Third oscillator (Minimoog-style)
-    ADSREnvelope envelope;
+    ADSREnvelope envelope;       // Loudness (VCA): Attack — объём увеличивается; Decay — затухает при удержании; Sustain — уровень до отпускания
+    ADSREnvelope filterEnvelope; // Filter (CONTOUR): модуляция среза фильтра (Attack, Decay, Sustain из блока FILTER)
     
     int currentNoteNumber = -1;  // -1 means inactive
     double currentFrequency = 0.0;
@@ -112,7 +115,7 @@ private:
     
     // Oscillator 1 frequency offset (semitones)
     float osc1Frequency = 0.0f;
-    bool osc1Sync = false;  // when true: reset phase on note-on; when false: free-running
+    bool osc1Sync = false;  // Frequency Sync: when true, OSC-2 and OSC-3 = OSC-1 pitch; when false, use Coarse
     // Oscillator 2 parameters
     float osc2Mix = 0.0f;
     float osc2Detune = 0.0f;

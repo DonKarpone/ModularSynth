@@ -188,15 +188,23 @@ float Oscillator::generateSquare()
 
 float Oscillator::generateTriangle()
 {
-    // Generate triangle wave: integrate the square wave
-    // For simplicity, we'll use a linear approximation
-    // (Full integration would require state, but this is good enough)
+    // Triangle с BLEP на углах (0 и 0.5) — чище звук, меньше алиасинга (как MINI V3)
     double triValue;
     if (phase < 0.5)
         triValue = 4.0 * phase - 1.0;
     else
         triValue = 3.0 - 4.0 * phase;
-    
+    if (phaseIncrement > 0.0)
+    {
+        if (phase < phaseIncrement)
+            triValue += 4.0 * phaseIncrement * polyBlep (phase);
+        else if (phase > 0.5 - phaseIncrement)
+        {
+            double t = phase - 0.5;
+            if (t < 0.0) t += 1.0;  // polyBlep ожидает [0, 1)
+            triValue += 8.0 * phaseIncrement * polyBlep (t);
+        }
+    }
     return static_cast<float> (triValue) * amplitude;
 }
 

@@ -12,11 +12,11 @@
 
 #include <atomic>
 #include <array>
+#include <map>
 #include <JuceHeader.h>
 #include "VoiceManager.h"
 #include "LowPassFilter.h"
 #include "LFO.h"
-#include "Arpeggiator.h"
 
 //==============================================================================
 /**
@@ -50,11 +50,21 @@ public:
     /** Пиковый уровень выхода (0..1) для индикатора уровня. */
     float getOutputLevel() const { return outputLevel.load(); }
 
-    /** Индекс текущего пресета (0=Init, 1=Bass, 2=Lead, 3=Pad). */
+    /** Индекс текущего пресета (0=Init … 13=Arp Pluck, всего 14). */
     int getCurrentProgramIndex() const { return currentProgram; }
 
     /** Буфер для осциллографа: возвращает указатель на последние сэмплы (моно) и их число. Читать только из message thread. */
     void getScopeReadBuffer (const float** outData, int* outCount) const;
+
+    /** MIDI Learn: включить/выключить режим привязки CC к параметрам (для работы без DAW). */
+    void setMidiLearnMode (bool on);
+    /** MIDI Learn: установить параметр, к которому привязывается следующий полученный CC (вызывается из UI при клике по контролу). */
+    void setMidiLearnTarget (const juce::String& paramId);
+    /** Режим MIDI Learn включён? */
+    bool getMidiLearnMode() const { return midiLearnMode.load(); }
+
+    /** Немедленно отпустить ноту (для A-440 и др.). */
+    void stopNote (int noteNumber);
 
     //==============================================================================
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
@@ -94,7 +104,7 @@ private:
     // Parameter management
     juce::AudioProcessorValueTreeState parameters;
     juce::MidiKeyboardState midiKeyboardState;  // For virtual keyboard
-    
+
     // Parameter IDs
     static constexpr const char* waveformParamId = "waveform";
     static constexpr const char* waveform2ParamId = "waveform2";
@@ -119,6 +129,9 @@ private:
     static constexpr const char* attackParamId = "attack";
     static constexpr const char* decayParamId = "decay";
     static constexpr const char* sustainParamId = "sustain";
+    static constexpr const char* loudnessAttackParamId = "loudnessAttack";
+    static constexpr const char* loudnessDecayParamId = "loudnessDecay";
+    static constexpr const char* loudnessSustainParamId = "loudnessSustain";
     static constexpr const char* filterCutoffParamId = "filterCutoff";
     static constexpr const char* filterResonanceParamId = "filterResonance";
     static constexpr const char* adsrToFilterParamId = "adsrToFilter";
@@ -128,14 +141,7 @@ private:
     static constexpr const char* unisonParamId = "unison";
     static constexpr const char* voiceDetuneParamId = "voiceDetune";
     static constexpr const char* polyphonicParamId = "polyphonic";
-    static constexpr const char* arpEnabledParamId = "arpEnabled";
-    static constexpr const char* arpPatternParamId = "arpPattern";
-    static constexpr const char* arpTempoParamId = "arpTempo";
-    static constexpr const char* arpGateTimeParamId = "arpGateTime";
-    static constexpr const char* arpOctaveRangeParamId = "arpOctaveRange";
-    static constexpr const char* arpChordTypeParamId = "arpChordType";
-    static constexpr const char* arpKeyRootParamId = "arpKeyRoot";
-    
+
     // Parameter creation
     juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
     
@@ -144,15 +150,9 @@ private:
     VoiceManager voiceManager;  // Polyphonic voice manager
     LowPassFilter filter;
     LFO lfo;
-    Arpeggiator arpeggiator;
-    
+
     double currentSampleRate = 44100.0;
     int currentBlockSize = 512;
-    
-    // Arpeggiator state
-    std::vector<int> heldNotes;
-    std::vector<int> chordNotesBuffer;  // reused in processBlock to avoid allocations
-    int currentArpNote = -1;
 
     // Velocity-to-filter: последняя velocity при noteOn (для модуляции cutoff)
     float lastNoteOnVelocity = 0.5f;
@@ -171,6 +171,15 @@ private:
     
     // Helper methods
     void processMidiMessages (juce::MidiBuffer& midiMessages);
-    
+    static uint32_t makeCCKey (int midiChannel, int controllerNumber);
+
+    // MIDI Learn: привязка CC к параметрам (standalone / без DAW)
+    std::map<uint32_t, juce::String> midiCCToParamMap;
+    // MIDI Learn: Pitch Bend (не CC) — канал 1–16 → paramId
+    std::map<int, juce::String> midiPitchBendToParamMap;
+    juce::CriticalSection midiLearnLock;
+    std::atomic<bool> midiLearnMode { false };
+    juce::String midiLearnTargetParamId;
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ModularSynthAudioProcessor)
 };

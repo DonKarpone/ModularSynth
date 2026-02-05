@@ -64,12 +64,12 @@ target_sources(ModularSynth
         Source/SynthVoice.h
         Source/VoiceManager.cpp
         Source/VoiceManager.h
-        Source/DelayEffect.cpp
-        Source/DelayEffect.h
-        Source/ChorusEffect.cpp
-        Source/ChorusEffect.h
-        Source/ReverbEffect.cpp
-        Source/ReverbEffect.h
+        Source/Arpeggiator.cpp
+        Source/Arpeggiator.h
+        Source/EnvelopeDisplay.cpp
+        Source/EnvelopeDisplay.h
+        Source/WaveformSelector.cpp
+        Source/WaveformSelector.h
         Source/HardwareLookAndFeel.cpp
         Source/HardwareLookAndFeel.h
 )

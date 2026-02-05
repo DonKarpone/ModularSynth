@@ -123,9 +123,17 @@ namespace
 }
 
 //==============================================================================
+void ModularSynthAudioProcessorEditor::MidiLearnTargetListener::mouseDown (const juce::MouseEvent& e)
+{
+    if (proc != nullptr && e.eventComponent != nullptr && e.eventComponent->getComponentID().isNotEmpty())
+        proc->setMidiLearnTarget (e.eventComponent->getComponentID());
+}
+
 ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynthAudioProcessor& p)
     : AudioProcessorEditor (&p), audioProcessor (p)
 {
+    midiLearnTargetListener.proc = &audioProcessor;
+
     // Set editor size (small default size)
     setSize (1200, 700);
     
@@ -203,14 +211,15 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
     waveform3Label.setFont (fontHeight (11.0f));
     addAndMakeVisible (waveform3Label);
     
-    // RANGE (Minimoog 32′–2′): регуляторы-переключатели 0–4 для каждого осциллятора
+    // RANGE (Minimoog 32'–2'): только обозначение диапазона в попапе, без лишних цифр и символов
     auto setupRangeKnob = [this] (juce::Slider& slider, juce::Label& label, const juce::String& paramId)
     {
         slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
         slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
-        slider.setRange (0.0, 4.0, 1.0);  // 5 позиций: 32′, 16′, 8′, 4′, 2′
-        slider.setValue (1.0);  // 16′ по умолчанию
+        slider.setRange (0.0, 4.0, 1.0);  // 5 позиций: 32', 16', 8', 4', 2'
+        slider.setValue (1.0);  // 16' по умолчанию
         slider.setSliderSnapsToMousePosition (false);
+        slider.setTextValueSuffix (juce::String());  // без суффикса — только текст из textFromValueFunction
         slider.setColour (juce::Slider::rotarySliderFillColourId, juce::Colour (0xff4a90e2));
         slider.setColour (juce::Slider::rotarySliderOutlineColourId, juce::Colour (0xff3a3a3a));
         slider.setColour (juce::Slider::thumbColourId, juce::Colour (0xffe0e0e0));
@@ -220,11 +229,11 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
             int i = juce::jlimit (0, 4, static_cast<int> (std::round (v)));
             switch (i)
             {
-                case 0: return juce::String ("32′");
-                case 1: return juce::String ("16′");
-                case 2: return juce::String ("8′");
-                case 3: return juce::String ("4′");
-                default: return juce::String ("2′");
+                case 0: return juce::String ("32'");
+                case 1: return juce::String ("16'");
+                case 2: return juce::String ("8'");
+                case 3: return juce::String ("4'");
+                default: return juce::String ("2'");
             }
         };
         slider.setTooltip ("Range (organ footage, Minimoog style)");
@@ -267,13 +276,13 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
     };
     
     // Osc 1 SYNC (toggle: phase reset on note-on when on)
-    osc1SyncLabel.setText ("SYNC", juce::dontSendNotification);
+    osc1SyncLabel.setText ("FREQ SYNC", juce::dontSendNotification);
     osc1SyncLabel.setJustificationType (juce::Justification::centred);
     osc1SyncLabel.setFont (fontHeight (9.0f));
     osc1SyncLabel.setColour (juce::Label::textColourId, juce::Colours::lightgrey);
     addAndMakeVisible (osc1SyncLabel);
     osc1SyncToggle.setButtonText ("");
-    osc1SyncToggle.setTooltip ("Osc 1 Sync: when on, reset oscillator phase on each note-on");
+    osc1SyncToggle.setTooltip ("Frequency Sync: when on, OSC-2 and OSC-3 match OSC-1 pitch");
     addAndMakeVisible (osc1SyncToggle);
     
     // Oscillator 2 Mix Knob
@@ -282,7 +291,7 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
     osc2MixSlider.setValue (0.0);
     
     // Oscillator 2 Detune Knob
-    setupKnob (osc2DetuneSlider, osc2DetuneLabel, "FREQUENCY", "Frequency (±7 semitones, Minimoog style)");
+    setupKnob (osc2DetuneSlider, osc2DetuneLabel, "COARSE", "Coarse: detune OSC-2 relative to base pitch (±12 semitones); ignored when Frequency Sync is on");
     osc2DetuneSlider.setRange (-12.0, 12.0, 0.1);
     osc2DetuneSlider.setValue (0.0);
     
@@ -290,7 +299,7 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
     setupKnob (osc3MixSlider, osc3MixLabel, "MIX", "Osc 3 mix (0–1)");
     osc3MixSlider.setRange (0.0, 1.0, 0.01);
     osc3MixSlider.setValue (0.0);
-    setupKnob (osc3DetuneSlider, osc3DetuneLabel, "FREQUENCY", "Osc 3 detune (±7 semitones)");
+    setupKnob (osc3DetuneSlider, osc3DetuneLabel, "COARSE", "Coarse: detune OSC-3 relative to base pitch (±12 semitones); ignored when Frequency Sync is on");
     osc3DetuneSlider.setRange (-12.0, 12.0, 0.1);
     osc3DetuneSlider.setValue (0.0);
     
@@ -311,24 +320,24 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
     modMixSlider.setRange (0.0, 1.0, 0.01);
     modMixSlider.setValue (0.5);
     
-    oscModToggle.setButtonText ("OSC MOD");
+    oscModToggle.setButtonText ("");
     oscModToggle.setTooltip ("Oscillator Modulation: route Mod Wheel to pitch");
     addAndMakeVisible (oscModToggle);
-    oscModLabel.setText ("Osc Mod", juce::dontSendNotification);
+    oscModLabel.setText ("OSC MOD", juce::dontSendNotification);
     oscModLabel.setJustificationType (juce::Justification::centred);
     oscModLabel.setFont (fontHeight (9.0f));
     oscModLabel.setColour (juce::Label::textColourId, juce::Colours::lightgrey);
     addAndMakeVisible (oscModLabel);
     
-    filterModToggle.setButtonText ("FILTER MOD");
+    filterModToggle.setButtonText ("");
     filterModToggle.setTooltip ("Filter Modulation: route Mod Wheel to filter cutoff");
     addAndMakeVisible (filterModToggle);
-    filterModLabel.setText ("Filt Mod", juce::dontSendNotification);
+    filterModLabel.setText ("FILTER MOD", juce::dontSendNotification);
     filterModLabel.setJustificationType (juce::Justification::centred);
     filterModLabel.setFont (fontHeight (9.0f));
     filterModLabel.setColour (juce::Label::textColourId, juce::Colours::lightgrey);
     addAndMakeVisible (filterModLabel);
-    
+
     setupKnob (subOscMixSlider, subOscMixLabel, "NOISE", "Noise / Sub oscillator (0–10)");
     subOscMixSlider.setRange (0.0, 1.0, 0.01);
     subOscMixSlider.setValue (0.0);
@@ -360,10 +369,10 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
         addAndMakeVisible (label);
     };
     
-    // ADSR Envelope section (Nord Stage 3 style: 0-10 seconds)
+    // ADSR Envelope section (Nord Stage 3 style: 0-10 seconds) — defaults match createParameterLayout
     setupSlider (attackSlider, attackLabel, "ATTACK", "Attack time (10 ms – 10 s)");
     attackSlider.setRange (0.0, 10.0, 0.01);
-    attackSlider.setValue (0.0);
+    attackSlider.setValue (0.01);
     attackSlider.textFromValueFunction = [](double value) { 
         if (value < 0.01) return juce::String ("0");
         return juce::String (value, 2) + "s"; 
@@ -371,7 +380,7 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
     
     setupSlider (decaySlider, decayLabel, "DECAY", "Decay time (10 ms – 10 s)");
     decaySlider.setRange (0.0, 10.0, 0.01);
-    decaySlider.setValue (0.5);
+    decaySlider.setValue (0.3);
     decaySlider.textFromValueFunction = [](double value) { 
         if (value < 0.01) return juce::String ("0");
         return juce::String (value, 2) + "s"; 
@@ -380,7 +389,7 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
     // Sustain: same style as other knobs (no value display under knob)
     setupSlider (sustainSlider, sustainLabel, "SUSTAIN", "Sustain level (0–100%)");
     sustainSlider.setRange (0.0, 100.0, 0.1);
-    sustainSlider.setValue (50.0);  // Default: 50%
+    sustainSlider.setValue (70.0);  // Default: 70% (matches createParameterLayout)
     
     // Filter section: CUTOFF, Emphasis (resonance), CONTOUR
     setupSlider (filterCutoffSlider, filterCutoffLabel, "CUTOFF", "Cutoff frequency (-6…+6 / 0–127)");
@@ -395,24 +404,24 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
     adsrToFilterSlider.setRange (0.0, 1.0, 0.01);
     adsrToFilterSlider.setValue (0.0);
     
-    // LOUDNESS COUNTER: Attack Time, Decay Time, Sustain level (same params as FILTER envelope)
-    setupSlider (loudnessAttackSlider, loudnessAttackLabel, "ATTACK", "Attack time (10 ms – 10 s)");
+    // LOUDNESS COUNTER (VCA): Attack — объём постепенно увеличивается; Decay — затухает при удержании; Sustain — уровень до отпускания
+    setupSlider (loudnessAttackSlider, loudnessAttackLabel, "ATTACK", "Loudness Attack: объём звука постепенно увеличивается (0–10 s)");
     loudnessAttackSlider.setRange (0.0, 10.0, 0.01);
-    loudnessAttackSlider.setValue (0.0);
+    loudnessAttackSlider.setValue (0.01);
     loudnessAttackSlider.textFromValueFunction = [](double value) {
         if (value < 0.01) return juce::String ("0");
         return juce::String (value, 2) + "s";
     };
-    setupSlider (loudnessDecaySlider, loudnessDecayLabel, "DECAY", "Decay time (10 ms – 10 s)");
+    setupSlider (loudnessDecaySlider, loudnessDecayLabel, "DECAY", "Loudness Decay: объём постепенно затухает при удержании ноты (0–10 s)");
     loudnessDecaySlider.setRange (0.0, 10.0, 0.01);
-    loudnessDecaySlider.setValue (0.5);
+    loudnessDecaySlider.setValue (0.3);
     loudnessDecaySlider.textFromValueFunction = [](double value) {
         if (value < 0.01) return juce::String ("0");
         return juce::String (value, 2) + "s";
     };
-    setupSlider (loudnessSustainSlider, loudnessSustainLabel, "SUSTAIN", "Sustain level (0–100%)");
+    setupSlider (loudnessSustainSlider, loudnessSustainLabel, "SUSTAIN", "Loudness Sustain: уровень громкости до отпускания клавиши (0–100%)");
     loudnessSustainSlider.setRange (0.0, 100.0, 0.1);
-    loudnessSustainSlider.setValue (50.0);
+    loudnessSustainSlider.setValue (70.0);
     
     // Attach parameters (thread-safe connection)
     // Waveform selectors are handled via callbacks, no attachment needed
@@ -462,11 +471,11 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
     adsrToFilterAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
         audioProcessor.getValueTreeState(), "adsrToFilter", adsrToFilterSlider);
     loudnessAttackAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
-        audioProcessor.getValueTreeState(), "attack", loudnessAttackSlider);
+        audioProcessor.getValueTreeState(), "loudnessAttack", loudnessAttackSlider);
     loudnessDecayAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
-        audioProcessor.getValueTreeState(), "decay", loudnessDecaySlider);
+        audioProcessor.getValueTreeState(), "loudnessDecay", loudnessDecaySlider);
     loudnessSustainAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
-        audioProcessor.getValueTreeState(), "sustain", loudnessSustainSlider);
+        audioProcessor.getValueTreeState(), "loudnessSustain", loudnessSustainSlider);
     
     // Output section: VOLUME (rotary, 0–10), UNISON, A-440, VOICE DETUNE, POLYPHONIC
     setupKnob (masterVolumeSlider, masterVolumeLabel, "VOLUME", "Output level (0–10)");
@@ -483,19 +492,25 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
     unisonToggle.setTooltip ("Unison: stack multiple voices per note with detune");
     addAndMakeVisible (unisonToggle);
     
-    a440Label.setText ("A-440", juce::dontSendNotification);
-    a440Label.setJustificationType (juce::Justification::centred);
-    a440Label.setFont (fontHeight (9.0f));
-    a440Label.setColour (juce::Label::textColourId, juce::Colours::lightgrey);
-    addAndMakeVisible (a440Label);
+    a440Label.setVisible (false);
     a440Button.setComponentID ("a440");
     a440Button.setButtonText ("A-440");
-    a440Button.setTooltip ("Play reference tone A4 (440 Hz)");
+    a440Button.setColour (juce::ToggleButton::textColourId, juce::Colour (0xffb0b4b8));
+    a440Button.setClickingTogglesState (true);
+    a440Button.setTooltip ("Play reference tone A4 (440 Hz); press again to stop");
     a440Button.onClick = [this] {
-        audioProcessor.getMidiKeyboardState().noteOn (0, 69, 1.0f);  // A4
-        juce::Timer::callAfterDelay (800, [this] {
-            audioProcessor.getMidiKeyboardState().noteOff (0, 69, 1.0f);
-        });
+        a440Playing = !a440Playing;
+        if (a440Playing)
+        {
+            audioProcessor.getMidiKeyboardState().noteOn (1, 69, 1.0f);  // A4, channel 1
+            a440Button.setToggleState (true, juce::dontSendNotification);
+        }
+        else
+        {
+            audioProcessor.getMidiKeyboardState().noteOff (1, 69, 1.0f);
+            audioProcessor.stopNote (69);  // немедленно отпустить ноту A4
+            a440Button.setToggleState (false, juce::dontSendNotification);
+        }
     };
     addAndMakeVisible (a440Button);
     
@@ -564,13 +579,23 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
     presetComboBox.addItem ("Bass", 2);
     presetComboBox.addItem ("Lead", 3);
     presetComboBox.addItem ("Pad", 4);
+    presetComboBox.addItem ("Pluck", 5);
+    presetComboBox.addItem ("Strings", 6);
+    presetComboBox.addItem ("Brass", 7);
+    presetComboBox.addItem ("Organ", 8);
+    presetComboBox.addItem ("Synth Bass 2", 9);
+    presetComboBox.addItem ("Dark Pad", 10);
+    presetComboBox.addItem ("Bell", 11);
+    presetComboBox.addItem ("PWM Lead", 12);
+    presetComboBox.addItem ("Sub Boom", 13);
+    presetComboBox.addItem ("Arp Pluck", 14);
     presetComboBox.setSelectedId (audioProcessor.getCurrentProgramIndex() + 1, juce::dontSendNotification);
     presetComboBox.onChange = [this] {
         int idx = presetComboBox.getSelectedId() - 1;
-        if (idx >= 0 && idx <= 3)
+        if (idx >= 0 && idx < audioProcessor.getNumPrograms())
             audioProcessor.setCurrentProgram (idx);
     };
-    presetComboBox.setTooltip ("Preset: Init / Bass / Lead / Pad");
+    presetComboBox.setTooltip ("Preset: Init, Bass, Lead, Pad, Pluck, Strings, Brass, Organ, Synth Bass 2, Dark Pad, Bell, PWM Lead, Sub Boom, Arp Pluck");
     addAndMakeVisible (presetComboBox);
     
     savePresetButton.setButtonText ("");
@@ -625,6 +650,22 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
     };
     loadPresetButton.setTooltip ("Load preset from .modularpreset file");
     addAndMakeVisible (loadPresetButton);
+
+    // MIDI Learn: привязка CC к параметрам без DAW (клик по контролу → следующий CC привязывается к нему)
+    midiLearnButton.setButtonText ("MIDI Learn");
+    midiLearnButton.setColour (juce::ToggleButton::textColourId, juce::Colours::white);
+    midiLearnButton.setColour (juce::ToggleButton::tickColourId, juce::Colour (0xff90e24a));
+    midiLearnButton.setColour (juce::ToggleButton::tickDisabledColourId, juce::Colours::grey);
+    midiLearnButton.onClick = [this] { audioProcessor.setMidiLearnMode (midiLearnButton.getToggleState()); };
+    midiLearnButton.setTooltip ("Enable MIDI Learn: click a control, then move a hardware knob to bind it.");
+    addAndMakeVisible (midiLearnButton);
+    midiLearnLabel.setText ("Click control, then move knob", juce::dontSendNotification);
+    midiLearnLabel.setJustificationType (juce::Justification::centredLeft);
+    midiLearnLabel.setFont (fontHeight (9.0f));
+    midiLearnLabel.setColour (juce::Label::textColourId, juce::Colours::lightgrey);
+    midiLearnLabel.setTooltip ("When MIDI Learn is on, click any control then move a controller knob to assign.");
+    addAndMakeVisible (midiLearnLabel);
+    midiLearnButton.setToggleState (audioProcessor.getMidiLearnMode(), juce::dontSendNotification);
     
     // Section title labels
     // Minimoog-style: MODIFIER = VCF (filter) + VCA (amplifier/contour)
@@ -699,117 +740,6 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
     polyphonicAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
         audioProcessor.getValueTreeState(), "polyphonic", polyphonicToggle);
     
-    // Arpeggiator controls setup
-    arpSectionLabel.setText ("ARPEGGIATOR", juce::dontSendNotification);
-    arpSectionLabel.setJustificationType (juce::Justification::centred);
-    arpSectionLabel.setFont (fontHeight (12.0f));
-    arpSectionLabel.setColour (juce::Label::textColourId, juce::Colour (0xff90e24a));
-    addAndMakeVisible (arpSectionLabel);
-    
-    arpEnabledLabel.setText ("ON", juce::dontSendNotification);
-    arpEnabledLabel.setJustificationType (juce::Justification::centred);
-    arpEnabledLabel.setFont (fontHeight (9.0f));
-    arpEnabledLabel.setColour (juce::Label::textColourId, juce::Colours::lightgrey);
-    addAndMakeVisible (arpEnabledLabel);
-    
-    arpEnabledButton.setButtonText ("ARP");
-    arpEnabledButton.setColour (juce::ToggleButton::textColourId, juce::Colours::white);
-    arpEnabledButton.setColour (juce::ToggleButton::tickColourId, juce::Colour (0xff4a90e2));
-    arpEnabledButton.setTooltip ("Arpeggiator on/off");
-    addAndMakeVisible (arpEnabledButton);
-    
-    arpPatternComboBox.addItem ("Up", 1);
-    arpPatternComboBox.addItem ("Down", 2);
-    arpPatternComboBox.addItem ("UpDown", 3);
-    arpPatternComboBox.addItem ("DownUp", 4);
-    arpPatternComboBox.addItem ("Random", 5);
-    arpPatternComboBox.addItem ("Chord", 6);
-    arpPatternComboBox.setSelectedId (1);
-    arpPatternComboBox.setTooltip ("Arpeggio pattern (Up / Down / UpDown / DownUp / Random / Chord)");
-    addAndMakeVisible (arpPatternComboBox);
-    
-    arpPatternLabel.setText ("Pattern", juce::dontSendNotification);
-    arpPatternLabel.setJustificationType (juce::Justification::centred);
-    arpPatternLabel.setFont (fontHeight (9.0f));
-    arpPatternLabel.setColour (juce::Label::textColourId, juce::Colours::lightgrey);
-    addAndMakeVisible (arpPatternLabel);
-    
-    setupSlider (arpTempoSlider, arpTempoLabel, "Tempo");
-    arpTempoSlider.setRange (20.0, 300.0, 1.0);
-    arpTempoSlider.setValue (120.0);
-    
-    setupSlider (arpGateTimeSlider, arpGateTimeLabel, "Gate");
-    arpGateTimeSlider.setRange (0.1, 1.0, 0.01);
-    arpGateTimeSlider.setValue (0.5);
-    
-    setupSlider (arpOctaveRangeSlider, arpOctaveRangeLabel, "Octaves");
-    arpOctaveRangeSlider.setRange (1.0, 4.0, 1.0);
-    arpOctaveRangeSlider.setValue (1.0);
-    
-    arpChordTypeComboBox.addItem ("Major", 1);
-    arpChordTypeComboBox.addItem ("Minor", 2);
-    arpChordTypeComboBox.addItem ("Dim", 3);
-    arpChordTypeComboBox.addItem ("Aug", 4);
-    arpChordTypeComboBox.addItem ("Sus2", 5);
-    arpChordTypeComboBox.addItem ("Sus4", 6);
-    arpChordTypeComboBox.addItem ("Maj7", 7);
-    arpChordTypeComboBox.addItem ("Min7", 8);
-    arpChordTypeComboBox.addItem ("Dom7", 9);
-    arpChordTypeComboBox.setSelectedId (1);
-    addAndMakeVisible (arpChordTypeComboBox);
-    
-    arpChordTypeLabel.setText ("Chord", juce::dontSendNotification);
-    arpChordTypeLabel.setJustificationType (juce::Justification::centred);
-    arpChordTypeLabel.setFont (fontHeight (9.0f));
-    arpChordTypeLabel.setColour (juce::Label::textColourId, juce::Colours::lightgrey);
-    addAndMakeVisible (arpChordTypeLabel);
-    
-    arpKeyRootComboBox.addItem ("C", 1);
-    arpKeyRootComboBox.addItem ("C#", 2);
-    arpKeyRootComboBox.addItem ("D", 3);
-    arpKeyRootComboBox.addItem ("D#", 4);
-    arpKeyRootComboBox.addItem ("E", 5);
-    arpKeyRootComboBox.addItem ("F", 6);
-    arpKeyRootComboBox.addItem ("F#", 7);
-    arpKeyRootComboBox.addItem ("G", 8);
-    arpKeyRootComboBox.addItem ("G#", 9);
-    arpKeyRootComboBox.addItem ("A", 10);
-    arpKeyRootComboBox.addItem ("A#", 11);
-    arpKeyRootComboBox.addItem ("B", 12);
-    arpKeyRootComboBox.setSelectedId (1);
-    addAndMakeVisible (arpKeyRootComboBox);
-    
-    arpKeyRootLabel.setText ("Key", juce::dontSendNotification);
-    arpKeyRootLabel.setJustificationType (juce::Justification::centred);
-    arpKeyRootLabel.setFont (fontHeight (9.0f));
-    arpKeyRootLabel.setColour (juce::Label::textColourId, juce::Colours::lightgrey);
-    addAndMakeVisible (arpKeyRootLabel);
-    
-    // Arpeggiator attachments
-    arpEnabledAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
-        audioProcessor.getValueTreeState(), "arpEnabled", arpEnabledButton);
-    arpPatternAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (
-        audioProcessor.getValueTreeState(), "arpPattern", arpPatternComboBox);
-    arpTempoAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
-        audioProcessor.getValueTreeState(), "arpTempo", arpTempoSlider);
-    arpGateTimeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
-        audioProcessor.getValueTreeState(), "arpGateTime", arpGateTimeSlider);
-    arpOctaveRangeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
-        audioProcessor.getValueTreeState(), "arpOctaveRange", arpOctaveRangeSlider);
-    arpChordTypeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (
-        audioProcessor.getValueTreeState(), "arpChordType", arpChordTypeComboBox);
-    // Note: arpKeyRoot is an Int parameter, so we need to handle it differently
-    // For now, we'll use a callback approach
-    arpKeyRootComboBox.onChange = [this] {
-        auto* param = audioProcessor.getValueTreeState().getParameter ("arpKeyRoot");
-        if (param != nullptr)
-        {
-            int selectedId = arpKeyRootComboBox.getSelectedId();
-            if (selectedId > 0)
-                param->setValueNotifyingHost (param->convertTo0to1 (static_cast<float> (selectedId - 1)));
-        }
-    };
-    
     // Setup envelope display
     addAndMakeVisible (envelopeDisplay);
     
@@ -857,6 +787,47 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
     startTimer (50);  // Check every 50ms
     
     // Virtual MIDI keyboard - create and configure
+    // MIDI Learn: привязка контролов к параметрам (componentID + listener для выбора цели при Learn)
+    auto makeLearnable = [this] (juce::Component& c, const juce::String& paramId)
+    {
+        c.setComponentID (paramId);
+        c.addMouseListener (&midiLearnTargetListener, false);
+    };
+    makeLearnable (waveformSelector, "waveform");
+    makeLearnable (waveform2Selector, "waveform2");
+    makeLearnable (waveform3Selector, "waveform3");
+    makeLearnable (osc1RangeSlider, "osc1Footage");
+    makeLearnable (osc2RangeSlider, "osc2Footage");
+    makeLearnable (osc3RangeSlider, "osc3Footage");
+    makeLearnable (osc1SyncToggle, "osc1Sync");
+    makeLearnable (osc2MixSlider, "osc2Mix");
+    makeLearnable (osc2DetuneSlider, "osc2Detune");
+    makeLearnable (osc3MixSlider, "osc3Mix");
+    makeLearnable (osc3DetuneSlider, "osc3Detune");
+    makeLearnable (tuneSlider, "tune");
+    makeLearnable (glideTimeSlider, "glideTime");
+    makeLearnable (modMixSlider, "modMix");
+    makeLearnable (oscModToggle, "oscModToggle");
+    makeLearnable (filterModToggle, "filterModToggle");
+    makeLearnable (subOscMixSlider, "subOscMix");
+    makeLearnable (amplitudeSlider, "amplitude");
+    makeLearnable (attackSlider, "attack");
+    makeLearnable (decaySlider, "decay");
+    makeLearnable (sustainSlider, "sustain");
+    makeLearnable (filterCutoffSlider, "filterCutoff");
+    makeLearnable (filterResonanceSlider, "filterResonance");
+    makeLearnable (adsrToFilterSlider, "adsrToFilter");
+    makeLearnable (loudnessAttackSlider, "loudnessAttack");
+    makeLearnable (loudnessDecaySlider, "loudnessDecay");
+    makeLearnable (loudnessSustainSlider, "loudnessSustain");
+    makeLearnable (masterVolumeSlider, "masterVolume");
+    makeLearnable (voiceDetuneSlider, "voiceDetune");
+    makeLearnable (pitchBendSlider, "pitchBend");
+    makeLearnable (pitchBendRangeSlider, "pitchBendRange");
+    makeLearnable (modWheelSlider, "modWheel");
+    makeLearnable (unisonToggle, "unison");
+    makeLearnable (polyphonicToggle, "polyphonic");
+
     midiKeyboard = std::make_unique<juce::MidiKeyboardComponent> (audioProcessor.getMidiKeyboardState(),
                                                                     juce::MidiKeyboardComponent::horizontalKeyboard);
     
@@ -885,6 +856,8 @@ ModularSynthAudioProcessorEditor::~ModularSynthAudioProcessorEditor()
     setLookAndFeel (nullptr);  // Release before destroying HardwareLookAndFeel
     stopTimer();
     audioProcessor.getMidiKeyboardState().removeListener (this);
+    if (audioProcessor.getMidiLearnMode())
+        audioProcessor.setMidiLearnMode (false);
 }
 
 //==============================================================================
@@ -944,20 +917,10 @@ void ModularSynthAudioProcessorEditor::timerCallback()
     syncRangeSlider ("osc2Footage", osc2RangeSlider);
     syncRangeSlider ("osc3Footage", osc3RangeSlider);
     
-    // Synchronize arpKeyRootComboBox with parameter
-    auto* arpKeyRootParam = audioProcessor.getValueTreeState().getParameter ("arpKeyRoot");
-    if (arpKeyRootParam != nullptr)
-    {
-        int currentValue = static_cast<int> (std::round (arpKeyRootParam->convertFrom0to1 (arpKeyRootParam->getValue())));
-        int expectedId = currentValue + 1;  // ComboBox IDs are 1-based
-        if (arpKeyRootComboBox.getSelectedId() != expectedId)
-            arpKeyRootComboBox.setSelectedId (juce::jlimit (1, 12, expectedId), juce::dontSendNotification);
-    }
-    
     // Синхронизация комбобокса пресетов с текущим программой (на случай смены хостом)
     int prog = audioProcessor.getCurrentProgramIndex() + 1;
     if (presetComboBox.getSelectedId() != prog)
-        presetComboBox.setSelectedId (juce::jlimit (1, 4, prog), juce::dontSendNotification);
+        presetComboBox.setSelectedId (juce::jlimit (1, 14, prog), juce::dontSendNotification);
     
     // Обновление индикатора уровня у Output (контентная область)
     const int woodStripWidth = 16;
@@ -1000,33 +963,27 @@ void ModularSynthAudioProcessorEditor::paint (juce::Graphics& g)
     int blockSpacing = blockSpacingPx (scale);
     int minCtrl = minControlSize (scale);
 
-    // Сначала резервируем полосу Master VOL (95 px) справа, чтобы правые блоки не перекрывались с ней
-    const int masterStripWidth = 95;
+    // Резервируем полосу OUTPUT (130 px) справа — как в resized(), иначе панели рисуются шире и контент смещается влево
+    const int masterStripWidth = 130;
     bounds.removeFromRight (masterStripWidth);
     bounds.removeFromRight (blockSpacing);
 
     int availableWidth = bounds.getWidth();
 
-    const float effectBlockWidthRatio = 0.14f;
-    const float synthBlockMaxWidthRatio = 0.40f;
-    int effectBlockWidth = juce::jmax (minCtrl * 4, static_cast<int> (availableWidth * effectBlockWidthRatio));
-
-    // Левая колонка (CONTROLLERS, ARPEGGIATOR) — панели в стиле OSC BANK / MIXER
-    auto leftCol = bounds.removeFromLeft (effectBlockWidth);
-    bounds.removeFromLeft (blockSpacing);
-    const int controllersBlockHeight = juce::jlimit (100, static_cast<int> (180.0f * scale),
-        juce::jmax (0, leftCol.getHeight() / 4));
-    auto controllersBlockPaint = leftCol.removeFromTop (controllersBlockHeight);
-    drawHardwarePanel (g, controllersBlockPaint.toFloat().reduced (1));
-    leftCol.removeFromTop (blockSpacing);
-    int arpBlockHeightPaint = juce::jmin (leftCol.getHeight(), juce::jmax (180, static_cast<int> (220.0f * scale)));
-    auto arpBlockPaint = leftCol.removeFromTop (arpBlockHeightPaint);
-    drawHardwarePanel (g, arpBlockPaint.toFloat().reduced (1));
-
-    // Центр: сначала блок OSC CONTROL (OSCILLATOR BANK), затем блок SYNTH
+    const float synthBlockMaxWidthRatio = 0.28f;
+    // CONTROLLERS того же размера, что и OSCILLATOR BANK: одна ширина (oscBlockWidth)
     const float oscBlockWidthRatio = 0.20f;
     int oscBlockWidth = juce::jmax (minCtrl * 5, static_cast<int> (availableWidth * oscBlockWidthRatio));
     oscBlockWidth = juce::jmin (oscBlockWidth, juce::jmax (0, bounds.getWidth() - minCtrl * 4));
+
+    // Левая колонка CONTROLLERS — та же ширина и высота, что и блок OSCILLATOR BANK
+    auto leftCol = bounds.removeFromLeft (oscBlockWidth);
+    bounds.removeFromLeft (blockSpacing);
+    int controllersBlockHeight = leftCol.getHeight();
+    auto controllersBlockPaint = leftCol.removeFromTop (controllersBlockHeight);
+    drawHardwarePanel (g, controllersBlockPaint.toFloat().reduced (1));
+
+    // Центр: блок OSC CONTROL (OSCILLATOR BANK)
     juce::Rectangle<int> oscBlock;
     if (oscBlockWidth > 0)
     {
@@ -1034,7 +991,7 @@ void ModularSynthAudioProcessorEditor::paint (juce::Graphics& g)
         bounds.removeFromLeft (blockSpacing);
         drawHardwarePanel (g, oscBlock.toFloat().reduced (1));
     }
-    // Блок MIXER (Minimoog-style: уже OSC — только вертикальные регуляторы)
+    // Блок MIXER (Minimoog-style: уже OSC — только вертикальные регуляторы) уже OSC — только вертикальные регуляторы)
     int mixerBlockWidth = juce::jmax (minCtrl * 3, static_cast<int> (oscBlockWidth * 0.55f));
     juce::Rectangle<int> mixerBlock;
     if (mixerBlockWidth > 0 && bounds.getWidth() > 0)
@@ -1047,7 +1004,7 @@ void ModularSynthAudioProcessorEditor::paint (juce::Graphics& g)
     int synthBlockWidth = juce::jmin (bounds.getWidth(), juce::jmax (minCtrl * 5, static_cast<int> (availableWidth * synthBlockMaxWidthRatio)));
     auto synthBlock = bounds.removeFromLeft (synthBlockWidth);
 
-    // Центр: блок SYNTH
+    // Центр: блок MODIFIER
     drawHardwarePanel (g, synthBlock.toFloat().reduced (1));
 
     // OUTPUT section — панель справа (VOLUME, UNISON, A-440, VOICE DETUNE, POLYPHONIC)
@@ -1149,6 +1106,11 @@ void ModularSynthAudioProcessorEditor::resized()
     savePresetButton.setBounds (x, 4, btnW, th - 8);
     x += btnW + m;
     loadPresetButton.setBounds (x, 4, btnW, th - 8);
+    x += btnW + m;
+    int learnBtnW = juce::jlimit (72, titleArea.getRight() - x - m, 88);
+    midiLearnButton.setBounds (x, 4, learnBtnW, th - 8);
+    x += learnBtnW + m;
+    midiLearnLabel.setBounds (x, 2, titleArea.getRight() - x - m, th - 4);
     
     // Высота клавиатуры (15–20% высоты окна, мин. 120, макс. 250 px)
     int keyboardHeight = juce::jlimit (120, 250, static_cast<int> (totalHeight * 0.18f));
@@ -1212,17 +1174,15 @@ void ModularSynthAudioProcessorEditor::resized()
     int availableWidth = bounds.getWidth();
     int headerH = sectionHeaderHeight (scale);
 
-    const float effectBlockWidthRatio = 0.14f;
-    const float synthBlockMaxWidthRatio = 0.40f;
-    int effectBlockWidth = juce::jmax (minCtrl * 4, static_cast<int> (availableWidth * effectBlockWidthRatio));
-
-    auto leftCol = bounds.removeFromLeft (effectBlockWidth);
-    bounds.removeFromLeft (blockSpacing);
-
-    // Центр: блок OSC CONTROL (OSCILLATOR BANK), блок MIXER, затем блок SYNTH — те же коэффициенты, что и в paint()
+    const float synthBlockMaxWidthRatio = 0.28f;
+    // CONTROLLERS того же размера, что и OSCILLATOR BANK
     const float oscBlockWidthRatio = 0.20f;
     int oscBlockWidth = juce::jmax (minCtrl * 5, static_cast<int> (availableWidth * oscBlockWidthRatio));
     oscBlockWidth = juce::jmin (oscBlockWidth, juce::jmax (0, bounds.getWidth() - minCtrl * 4));
+
+    auto leftCol = bounds.removeFromLeft (oscBlockWidth);
+    bounds.removeFromLeft (blockSpacing);
+
     juce::Rectangle<int> oscBlock;
     if (oscBlockWidth > 0)
     {
@@ -1239,83 +1199,72 @@ void ModularSynthAudioProcessorEditor::resized()
     int synthBlockWidth = juce::jmin (bounds.getWidth(), juce::jmax (minCtrl * 5, static_cast<int> (availableWidth * synthBlockMaxWidthRatio)));
     auto synthBlock = bounds.removeFromLeft (synthBlockWidth);
 
-    // CONTROLLERS block (Minimoog): верхний ряд — TUNE, OSC MOD, FILTER MOD; нижний — GLIDE, MOD. MIX
-    const int controllersBlockHeight = juce::jlimit (100, static_cast<int> (180.0f * scale),
-        juce::jmax (0, leftCol.getHeight() / 4));
+    // CONTROLLERS block: TUNE, GLIDE, MOD MIX — ручки друг под другом; внизу OSC MOD и FILTER MOD в одну строку
+    int controllersBlockHeight = leftCol.getHeight();
     auto controllersBlock = leftCol.removeFromTop (controllersBlockHeight);
     placeSectionHeader (controllersBlock, controllersSectionLabel, headerH);
     controllersBlock.reduce (5, 5);
-    int ctrlRowH = juce::jmax (36, controllersBlock.getHeight() / 3);
-    int ctrlColW = controllersBlock.getWidth() / 3;  // 3 колонки как на Minimoog
-    ctrlColW = juce::jlimit (minCtrl, 70, ctrlColW);
-    int ctrlLblH = juce::jmin (14, ctrlRowH / 4);
-    // Верхний ряд: TUNE (центр/слева), OSCILLATOR MODULATION, FILTER MODULATION
-    auto ctrlRow1 = controllersBlock.removeFromTop (juce::jmin (ctrlRowH, controllersBlock.getHeight()));
-    int r1x = controllersBlock.getX();
-    placeKnobSlot (ctrlRow1.withWidth (ctrlColW).withX (r1x), tuneLabel, tuneSlider, ctrlLblH);
-    placeSlot (ctrlRow1.withWidth (ctrlColW).withX (r1x + ctrlColW), oscModLabel, oscModToggle, ctrlLblH);
-    placeSlot (ctrlRow1.withWidth (ctrlColW).withX (r1x + 2 * ctrlColW), filterModLabel, filterModToggle, ctrlLblH);
-    // Нижний ряд: GLIDE (слева), MOD. MIX (справа)
-    auto ctrlRow2 = controllersBlock.removeFromTop (juce::jmin (ctrlRowH, controllersBlock.getHeight()));
-    int r2x = controllersBlock.getX();
-    placeKnobSlot (ctrlRow2.withWidth (ctrlColW).withX (r2x), glideTimeLabel, glideTimeSlider, ctrlLblH);
-    placeKnobSlot (ctrlRow2.withWidth (ctrlColW).withX (r2x + 2 * ctrlColW), modMixLabel, modMixSlider, ctrlLblH);
-    
+    int ctrlX = controllersBlock.getX();
+    int ctrlW = controllersBlock.getWidth();
+    int ctrlContentH = controllersBlock.getHeight();
+    const int buttonsRowH = juce::jmax (50, ctrlContentH / 5);  // нижняя строка под кнопки
+    int knobsAreaH = ctrlContentH - buttonsRowH;
+    int knobRowH = knobsAreaH / 3;  // три ручки: TUNE, GLIDE, MOD MIX
+    int ctrlLblH = juce::jmin (16, knobRowH / 4);
+    // Ручки друг под другом: TUNE, GLIDE, MOD MIX
+    auto rowTune  = juce::Rectangle<int> (ctrlX, controllersBlock.getY(), ctrlW, knobRowH);
+    auto rowGlide = juce::Rectangle<int> (ctrlX, controllersBlock.getY() + knobRowH, ctrlW, knobRowH);
+    auto rowMod   = juce::Rectangle<int> (ctrlX, controllersBlock.getY() + 2 * knobRowH, ctrlW, knobRowH);
+    placeKnobSlot (rowTune, tuneLabel, tuneSlider, ctrlLblH);
+    placeKnobSlot (rowGlide, glideTimeLabel, glideTimeSlider, ctrlLblH);
+    placeKnobSlot (rowMod, modMixLabel, modMixSlider, ctrlLblH);
+    // Внизу: OSC MOD и FILTER MOD в одну строку; размер кнопок как UNISON (28×28), надписи только над кнопками
+    int btnRowY = controllersBlock.getY() + 3 * knobRowH;
+    int btnColW = ctrlW / 2;
+    int btnLblH = juce::jmin (14, buttonsRowH / 4);  // как outLh у UNISON
+    const int ctrlToggleSz = 28;  // как UNISON
+    auto slotOscMod   = juce::Rectangle<int> (ctrlX, btnRowY, btnColW, buttonsRowH);
+    auto slotFilterMod = juce::Rectangle<int> (ctrlX + btnColW, btnRowY, btnColW, buttonsRowH);
+    oscModLabel.setBounds (slotOscMod.removeFromTop (btnLblH));
+    filterModLabel.setBounds (slotFilterMod.removeFromTop (btnLblH));
+    int oscBtnSz = juce::jmin (ctrlToggleSz, slotOscMod.getWidth() - 6, slotOscMod.getHeight() - 4);
+    int filterBtnSz = juce::jmin (ctrlToggleSz, slotFilterMod.getWidth() - 6, slotFilterMod.getHeight() - 4);
+    oscModToggle.setBounds (slotOscMod.getX() + (slotOscMod.getWidth() - oscBtnSz) / 2,
+                            slotOscMod.getY() + (slotOscMod.getHeight() - oscBtnSz) / 2, oscBtnSz, oscBtnSz);
+    filterModToggle.setBounds (slotFilterMod.getX() + (slotFilterMod.getWidth() - filterBtnSz) / 2,
+                               slotFilterMod.getY() + (slotFilterMod.getHeight() - filterBtnSz) / 2, filterBtnSz, filterBtnSz);
+
     leftCol.removeFromTop (blockSpacing);
 
-    // Блок арпеджиатора: занимает оставшееся место левой колонки
-    int arpBlockHeight = juce::jmin (leftCol.getHeight(), juce::jmax (180, static_cast<int> (220.0f * scale)));
-    auto arpBlockArea = leftCol.removeFromTop (arpBlockHeight).reduced (5);
-    const int arpHeaderH = 20;
-    arpSectionLabel.setBounds (arpBlockArea.removeFromTop (arpHeaderH).reduced (2, 0));
-    arpBlockArea.reduce (5, 5);
-    auto arpLeftCol = arpBlockArea.removeFromLeft (arpBlockArea.getWidth() / 2);
-    auto arpRightCol = arpBlockArea;
-    const int arpLeftRows = 3, arpRightRows = 4;
-    int arpLeftRowH = arpLeftCol.getHeight() / arpLeftRows;
-    int arpRightRowH = arpRightCol.getHeight() / arpRightRows;
-    auto placeArpRow = [&] (juce::Rectangle<int>& col, juce::Label& lbl, juce::Component& ctrl, bool isCombo, int rowH)
-    {
-        int h = juce::jmin (rowH, col.getHeight());
-        if (h <= 0) return;
-        int lh = juce::jmin (18, h / 4);
-        lbl.setBounds (col.removeFromTop (lh));
-        int ch = juce::jmin (rowH - lh - 2, col.getHeight());
-        if (ch <= 0) return;
-        if (isCombo)
-            ctrl.setBounds (col.removeFromTop (ch).reduced (3, 2));
-        else
-            ctrl.setBounds (col.removeFromTop (ch).reduced (3));
-    };
-    placeArpRow (arpLeftCol, arpEnabledLabel, arpEnabledButton, true, arpLeftRowH);
-    placeArpRow (arpLeftCol, arpPatternLabel, arpPatternComboBox, true, arpLeftRowH);
-    placeArpRow (arpLeftCol, arpTempoLabel, arpTempoSlider, false, arpLeftRowH);
-    placeArpRow (arpRightCol, arpGateTimeLabel, arpGateTimeSlider, false, arpRightRowH);
-    placeArpRow (arpRightCol, arpOctaveRangeLabel, arpOctaveRangeSlider, false, arpRightRowH);
-    placeArpRow (arpRightCol, arpChordTypeLabel, arpChordTypeComboBox, true, arpRightRowH);
-    placeArpRow (arpRightCol, arpKeyRootLabel, arpKeyRootComboBox, true, arpRightRowH);
-
-    // Блок OSC CONTROL (OSCILLATOR BANK): заголовок, 3 ряда — надпись по центру, RANGE + WAVEFORM (5 волн); без GLIDE и FREQUENCY
+    // Блок OSC CONTROL (OSCILLATOR BANK): содержимое по центру панели (отступы слева и справа равны)
     if (oscBlock.getWidth() > 0 && oscBlock.getHeight() > 0)
     {
+        const int oscPanelX = oscBlock.getX();
+        const int oscPanelW = oscBlock.getWidth();
         const int oscHeaderH = 24;
-        oscControlSectionLabel.setBounds (oscBlock.removeFromTop (oscHeaderH).reduced (5, 0));
+        auto oscHeaderRow = oscBlock.removeFromTop (oscHeaderH);
+        const int oscSectionCentreX = oscPanelX + oscPanelW / 2;
+        const int oscHeaderLabelW = juce::jmin (180, oscPanelW);
+        oscControlSectionLabel.setBounds (oscSectionCentreX - oscHeaderLabelW / 2, oscHeaderRow.getY(), oscHeaderLabelW, oscHeaderRow.getHeight());
         oscBlock.reduce (6, 6);
         constexpr int oscRowCount = 3;
         int oscRowH = juce::jmax (50, oscBlock.getHeight() / oscRowCount);
-        int oscSlotW = juce::jmax (28, oscBlock.getWidth() / 3);  // 3 колонки: RANGE, WAVEFORM, SYNC (osc1) / FREQUENCY (osc2, osc3)
+        const int oscMaxContentW = 210;
+        const int oscRowContentW = juce::jmin (oscPanelW - 12, oscMaxContentW);
+        const int oscFreeW = oscPanelW - oscRowContentW;
+        const int oscShiftRight = 6;
+        const int oscRowContentLeft = oscPanelX + (oscFreeW - oscFreeW / 2) + oscShiftRight;
+        const int oscSlotW = oscRowContentW / 3;
         int oscLblH = 16;
 
-        // Row 1 — OSCILLATOR - 1: RANGE, WAVEFORM, SYNC
+        // Row 1 — OSCILLATOR - 1: RANGE, WAVEFORM, SYNC (по центру)
         auto r1 = oscBlock.removeFromTop (juce::jmin (oscRowH, oscBlock.getHeight()));
         auto labelRow1 = r1.removeFromTop (oscLblH);
-        osc1RowLabel.setBounds (labelRow1);
+        osc1RowLabel.setBounds (oscRowContentLeft, labelRow1.getY(), oscRowContentW, labelRow1.getHeight());
         int lh = juce::jmin (14, r1.getHeight() / 4);
-        int r1x = r1.getX();
-        placeKnobSlot (r1.withWidth (oscSlotW).withX (r1x), osc1RangeLabel, osc1RangeSlider, lh);
-        placeSlot (r1.withWidth (oscSlotW).withX (r1x + oscSlotW), waveformLabel, waveformSelector, lh);
-        // SYNC toggle in third slot (label on top, toggle below)
-        auto syncSlot = r1.withWidth (oscSlotW).withX (r1x + 2 * oscSlotW);
+        placeKnobSlot (r1.withWidth (oscSlotW).withX (oscRowContentLeft), osc1RangeLabel, osc1RangeSlider, lh);
+        placeSlot (r1.withWidth (oscSlotW).withX (oscRowContentLeft + oscSlotW), waveformLabel, waveformSelector, lh);
+        auto syncSlot = juce::Rectangle<int> (oscRowContentLeft + 2 * oscSlotW, r1.getY(), oscSlotW, r1.getHeight());
         osc1SyncLabel.setBounds (syncSlot.removeFromTop (lh));
         auto toggleArea = syncSlot.reduced (8, 4);
         int toggleSide = juce::jmin (32, toggleArea.getWidth(), toggleArea.getHeight());
@@ -1323,60 +1272,80 @@ void ModularSynthAudioProcessorEditor::resized()
                                   toggleArea.getY() + (toggleArea.getHeight() - toggleSide) / 2,
                                   toggleSide, toggleSide);
 
-        // Row 2 — OSCILLATOR - 2: RANGE, WAVEFORM, FREQUENCY
+        // Row 2 — OSCILLATOR - 2
         auto r2 = oscBlock.removeFromTop (juce::jmin (oscRowH, oscBlock.getHeight()));
         auto labelRow2 = r2.removeFromTop (oscLblH);
-        osc2RowLabel.setBounds (labelRow2);
+        osc2RowLabel.setBounds (oscRowContentLeft, labelRow2.getY(), oscRowContentW, labelRow2.getHeight());
         lh = juce::jmin (14, r2.getHeight() / 4);
-        int r2x = r2.getX();
-        placeKnobSlot (r2.withWidth (oscSlotW).withX (r2x), osc2RangeLabel, osc2RangeSlider, lh);
-        placeSlot (r2.withWidth (oscSlotW).withX (r2x + oscSlotW), waveform2Label, waveform2Selector, lh);
-        placeKnobSlot (r2.withWidth (oscSlotW).withX (r2x + 2 * oscSlotW), osc2DetuneLabel, osc2DetuneSlider, lh);
+        placeKnobSlot (r2.withWidth (oscSlotW).withX (oscRowContentLeft), osc2RangeLabel, osc2RangeSlider, lh);
+        placeSlot (r2.withWidth (oscSlotW).withX (oscRowContentLeft + oscSlotW), waveform2Label, waveform2Selector, lh);
+        placeKnobSlot (r2.withWidth (oscSlotW).withX (oscRowContentLeft + 2 * oscSlotW), osc2DetuneLabel, osc2DetuneSlider, lh);
 
-        // Row 3 — OSCILLATOR - 3: RANGE, WAVEFORM, FREQUENCY
+        // Row 3 — OSCILLATOR - 3
         auto r3 = oscBlock.removeFromTop (juce::jmin (oscRowH, oscBlock.getHeight()));
         auto labelRow3 = r3.removeFromTop (oscLblH);
-        osc3RowLabel.setBounds (labelRow3);
+        osc3RowLabel.setBounds (oscRowContentLeft, labelRow3.getY(), oscRowContentW, labelRow3.getHeight());
         lh = juce::jmin (14, r3.getHeight() / 4);
-        int r3x = r3.getX();
-        placeKnobSlot (r3.withWidth (oscSlotW).withX (r3x), osc3RangeLabel, osc3RangeSlider, lh);
-        placeSlot (r3.withWidth (oscSlotW).withX (r3x + oscSlotW), waveform3Label, waveform3Selector, lh);
-        placeKnobSlot (r3.withWidth (oscSlotW).withX (r3x + 2 * oscSlotW), osc3DetuneLabel, osc3DetuneSlider, lh);
+        placeKnobSlot (r3.withWidth (oscSlotW).withX (oscRowContentLeft), osc3RangeLabel, osc3RangeSlider, lh);
+        placeSlot (r3.withWidth (oscSlotW).withX (oscRowContentLeft + oscSlotW), waveform3Label, waveform3Selector, lh);
+        placeKnobSlot (r3.withWidth (oscSlotW).withX (oscRowContentLeft + 2 * oscSlotW), osc3DetuneLabel, osc3DetuneSlider, lh);
     }
 
-    // Блок MIXER (Minimoog-style): вертикальное расположение — Osc 2, Osc 3, Noise, Vol
+    // Блок MIXER (Minimoog-style: уже OSC — только вертикальные регуляторы): надписи и ручки по центру панели (отступы слева и справа равны)
     if (mixerBlock.getWidth() > 0 && mixerBlock.getHeight() > 0)
     {
+        const int mixerPanelX = mixerBlock.getX();
+        const int mixerPanelW = mixerBlock.getWidth();
         const int mixerHeaderH = 24;
-        mixerSectionLabel.setBounds (mixerBlock.removeFromTop (mixerHeaderH).reduced (5, 0));
+        auto headerRow = mixerBlock.removeFromTop (mixerHeaderH);
+        const int mixerSectionCentreX = mixerPanelX + mixerPanelW / 2;
+        const int headerLabelW = juce::jmin (100, mixerPanelW);
+        const int mixerLabelShiftRight = 8;
+        mixerSectionLabel.setBounds (mixerSectionCentreX - headerLabelW / 2 + mixerLabelShiftRight, headerRow.getY(), headerLabelW, headerRow.getHeight());
         mixerBlock.reduce (6, 6);
+        const int mixerMaxContentW = 80;
+        const int mixerContentW = juce::jmin (mixerPanelW - 12, mixerMaxContentW);
+        const int mixerFreeW = mixerPanelW - mixerContentW;
+        const int mixerShiftRight = 6;
+        const int mixerSlotLeft = mixerPanelX + (mixerFreeW - mixerFreeW / 2) + mixerShiftRight;
         int mixerRowH = juce::jmax (40, mixerBlock.getHeight() / 4);
         int lh = juce::jmin (14, mixerRowH / 4);
         auto mixRow1 = mixerBlock.removeFromTop (juce::jmin (mixerRowH, mixerBlock.getHeight()));
-        placeKnobSlot (mixRow1, osc2MixLabel, osc2MixSlider, lh);
+        placeKnobSlot (juce::Rectangle<int> (mixerSlotLeft, mixRow1.getY(), mixerContentW, mixRow1.getHeight()), osc2MixLabel, osc2MixSlider, lh);
         auto mixRow2 = mixerBlock.removeFromTop (juce::jmin (mixerRowH, mixerBlock.getHeight()));
-        placeKnobSlot (mixRow2, osc3MixLabel, osc3MixSlider, lh);
+        placeKnobSlot (juce::Rectangle<int> (mixerSlotLeft, mixRow2.getY(), mixerContentW, mixRow2.getHeight()), osc3MixLabel, osc3MixSlider, lh);
         auto mixRow3 = mixerBlock.removeFromTop (juce::jmin (mixerRowH, mixerBlock.getHeight()));
-        placeKnobSlot (mixRow3, subOscMixLabel, subOscMixSlider, lh);
+        placeKnobSlot (juce::Rectangle<int> (mixerSlotLeft, mixRow3.getY(), mixerContentW, mixRow3.getHeight()), subOscMixLabel, subOscMixSlider, lh);
         auto mixRow4 = mixerBlock.removeFromTop (juce::jmin (mixerRowH, mixerBlock.getHeight()));
-        placeKnobSlot (mixRow4, amplitudeLabel, amplitudeSlider, lh);
+        placeKnobSlot (juce::Rectangle<int> (mixerSlotLeft, mixRow4.getY(), mixerContentW, mixRow4.getHeight()), amplitudeLabel, amplitudeSlider, lh);
     }
 
-    // Center: SYNTH block — FILTER + LOUDNESS COUNTER
-    synthSectionLabel.setBounds (synthBlock.removeFromTop (headerH).reduced (10, 0));
+    // SYNTH block (MODIFIER): заголовок и содержимое FILTER + LOUDNESS COUNTER; контент сдвинут вправо
+    const int synthContentShiftRight = 10;
+    synthBlock = synthBlock.withTrimmedLeft (synthContentShiftRight);
+    auto synthHeaderRow = synthBlock.removeFromTop (headerH);
+    const int synthSectionCentreX = synthHeaderRow.getX() + synthHeaderRow.getWidth() / 2;
+    const int synthHeaderLabelW = juce::jmin (220, synthHeaderRow.getWidth());
+    synthSectionLabel.setBounds (synthSectionCentreX - synthHeaderLabelW / 2, synthHeaderRow.getY(), synthHeaderLabelW, synthHeaderRow.getHeight());
     synthBlock.reduce (10, 10);
     
     const int minRowH = 34;
     const int blockHeaderH = 20;
-    const int minRowsTotal = blockHeaderH + minRowH * 3 + blockHeaderH + minRowH + 30;  // FILTER (header+2 rows) + LOUDNESS (header+1 row)
-    int envelopeDisplayHeight = juce::jmax (70, synthBlock.getHeight() / 5);
-    envelopeDisplayHeight = juce::jmin (envelopeDisplayHeight, juce::jmax (0, synthBlock.getHeight() - minRowsTotal));
+    const int minRowsTotal = blockHeaderH + minRowH * 3 + blockHeaderH + minRowH + 30;
+    int envelopeDisplayHeight = juce::jmax (42, synthBlock.getHeight() / 7);
+    envelopeDisplayHeight = juce::jmin (envelopeDisplayHeight, 56, juce::jmax (0, synthBlock.getHeight() - minRowsTotal));
     auto envelopeDisplayArea = synthBlock.removeFromBottom (envelopeDisplayHeight);
+    const int envelopeDisplayMaxW = 220;
+    int envelopeDisplayW = juce::jmin (envelopeDisplayArea.getWidth(), envelopeDisplayMaxW);
+    int envelopeDisplayX = envelopeDisplayArea.getX() + (envelopeDisplayArea.getWidth() - envelopeDisplayW) / 2;
+    envelopeDisplayArea = juce::Rectangle<int> (envelopeDisplayX, envelopeDisplayArea.getY(), envelopeDisplayW, envelopeDisplayArea.getHeight());
     envelopeDisplayArea.reduce (5, 5);
 
     int restH = synthBlock.getHeight();
-    int synthRowHeight = juce::jmax (minRowH, (restH - blockHeaderH * 2 - 10) / 3);  // 3 rows total
-    int synthItemWidth = synthBlock.getWidth() / 3;  // 3 columns per row
+    int synthRowHeight = juce::jmax (minRowH, (restH - blockHeaderH * 2 - 10) / 3);
+    const int synthMaxRowContentW = 270;
+    const int synthRowContentW = juce::jmin (synthBlock.getWidth(), synthMaxRowContentW);
+    int synthItemWidth = synthRowContentW / 3;
     synthItemWidth = juce::jlimit (36, 90, synthItemWidth);
 
     auto placeSynthCell = [&] (juce::Rectangle<int>& row, int cellWidth, juce::Label& lbl, juce::Component& ctrl) {
@@ -1391,28 +1360,41 @@ void ModularSynthAudioProcessorEditor::resized()
         }
     };
 
-    // FILTER block: header + row1 (Cutoff Frequency, Emphasis, Amount of Contour) + row2 (Attack Time, Decay Time, Sustain level)
-    filterBlockLabel.setBounds (synthBlock.removeFromTop (blockHeaderH).reduced (5, 0));
+    // FILTER block: заголовок и три колонки по центру (равные отступы слева и справа)
+    auto filterHeaderRow = synthBlock.removeFromTop (blockHeaderH);
+    const int filterBlockCentreX = filterHeaderRow.getX() + filterHeaderRow.getWidth() / 2;
+    filterBlockLabel.setBounds (filterBlockCentreX - 50, filterHeaderRow.getY(), 100, filterHeaderRow.getHeight());
     auto filterRow1 = synthBlock.removeFromTop (juce::jmin (synthRowHeight, synthBlock.getHeight()));
-    int w1 = filterRow1.getWidth() / 3;
-    placeSynthCell (filterRow1, w1, filterCutoffLabel, filterCutoffSlider);
-    placeSynthCell (filterRow1, w1, filterResonanceLabel, filterResonanceSlider);
-    placeSynthCell (filterRow1, filterRow1.getWidth(), adsrToFilterLabel, adsrToFilterSlider);  // remainder
+    int w1 = synthItemWidth;
+    int filterRow1ContentW = synthRowContentW;
+    int filterRow1Left = filterRow1.getX() + (filterRow1.getWidth() - filterRow1ContentW) / 2;
+    auto filterRow1Centered = juce::Rectangle<int> (filterRow1Left, filterRow1.getY(), filterRow1ContentW, filterRow1.getHeight());
+    placeSynthCell (filterRow1Centered, w1, filterCutoffLabel, filterCutoffSlider);
+    placeSynthCell (filterRow1Centered, w1, filterResonanceLabel, filterResonanceSlider);
+    placeSynthCell (filterRow1Centered, w1, adsrToFilterLabel, adsrToFilterSlider);
     auto filterRow2 = synthBlock.removeFromTop (juce::jmin (synthRowHeight, synthBlock.getHeight()));
-    int w2 = filterRow2.getWidth() / 3;
-    placeSynthCell (filterRow2, w2, attackLabel, attackSlider);
-    placeSynthCell (filterRow2, w2, decayLabel, decaySlider);
-    placeSynthCell (filterRow2, filterRow2.getWidth(), sustainLabel, sustainSlider);
+    int w2 = synthItemWidth;
+    int filterRow2ContentW = synthRowContentW;
+    int filterRow2Left = filterRow2.getX() + (filterRow2.getWidth() - filterRow2ContentW) / 2;
+    auto filterRow2Centered = juce::Rectangle<int> (filterRow2Left, filterRow2.getY(), filterRow2ContentW, filterRow2.getHeight());
+    placeSynthCell (filterRow2Centered, w2, attackLabel, attackSlider);
+    placeSynthCell (filterRow2Centered, w2, decayLabel, decaySlider);
+    placeSynthCell (filterRow2Centered, w2, sustainLabel, sustainSlider);
 
-    synthBlock.removeFromTop (6);  // spacing between blocks
+    synthBlock.removeFromTop (6);
 
-    // LOUDNESS COUNTER block: header + row (Attack Time, Decay Time, Sustain level)
-    loudnessBlockLabel.setBounds (synthBlock.removeFromTop (blockHeaderH).reduced (5, 0));
+    // LOUDNESS COUNTER block: заголовок и три колонки по центру (равные отступы)
+    auto loudnessHeaderRow = synthBlock.removeFromTop (blockHeaderH);
+    const int loudnessBlockCentreX = loudnessHeaderRow.getX() + loudnessHeaderRow.getWidth() / 2;
+    loudnessBlockLabel.setBounds (loudnessBlockCentreX - 70, loudnessHeaderRow.getY(), 140, loudnessHeaderRow.getHeight());
     auto loudnessRow = synthBlock.removeFromTop (juce::jmin (synthRowHeight, synthBlock.getHeight()));
-    int w3 = loudnessRow.getWidth() / 3;
-    placeSynthCell (loudnessRow, w3, loudnessAttackLabel, loudnessAttackSlider);
-    placeSynthCell (loudnessRow, w3, loudnessDecayLabel, loudnessDecaySlider);
-    placeSynthCell (loudnessRow, loudnessRow.getWidth(), loudnessSustainLabel, loudnessSustainSlider);
+    int w3 = synthItemWidth;
+    int loudnessRowContentW = synthRowContentW;
+    int loudnessRowLeft = loudnessRow.getX() + (loudnessRow.getWidth() - loudnessRowContentW) / 2;
+    auto loudnessRowCentered = juce::Rectangle<int> (loudnessRowLeft, loudnessRow.getY(), loudnessRowContentW, loudnessRow.getHeight());
+    placeSynthCell (loudnessRowCentered, w3, loudnessAttackLabel, loudnessAttackSlider);
+    placeSynthCell (loudnessRowCentered, w3, loudnessDecayLabel, loudnessDecaySlider);
+    placeSynthCell (loudnessRowCentered, w3, loudnessSustainLabel, loudnessSustainSlider);
 
     envelopeDisplay.setBounds (envelopeDisplayArea);
 
@@ -1438,9 +1420,8 @@ void ModularSynthAudioProcessorEditor::resized()
     unisonToggle.setBounds (unisonSlot.getX() + (unisonSlot.getWidth() - toggleSz) / 2,
                              unisonSlot.getY() + (unisonSlot.getHeight() - toggleSz) / 2, toggleSz, toggleSz);
     
-    // Row 2: A-440 (небольшая тёмная кнопка по центру)
+    // Row 2: A-440 (кнопка с надписью на ней; надпись над панелью убрана)
     auto outRow2 = outputBlock.removeFromTop (outRowH);
-    a440Label.setBounds (outRow2.removeFromTop (outLh));
     const int a440W = 52, a440H = 22;
     a440Button.setBounds (outRow2.getX() + (outRow2.getWidth() - a440W) / 2,
                           outRow2.getY() + (outRow2.getHeight() - a440H) / 2, a440W, a440H);

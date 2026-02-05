@@ -103,9 +103,9 @@ void HardwareLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int
     else
     {
         auto id = slider.getComponentID();
-        if (id == "pitchWheel" || id == "modWheel")
+        if (id == "pitchWheel" || id == "modWheel" || id == "pitchBend")
         {
-            // Minimoog: рычаги — чёрный корпус, серебристые вертикальные полосы (кончики), утопленная панель
+            // Minimoog: рычаги Pitch Bend и Mod — чёрный корпус, серебристые вертикальные полосы (кончики), утопленная панель
             const float corner = juce::jmin (bounds.getWidth(), bounds.getHeight()) * 0.25f;
             // Фон «утопленной» панели (чуть темнее)
             g.setColour (juce::Colour (0xff0c0d0e));
@@ -225,15 +225,39 @@ void HardwareLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& b
 void HardwareLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton& button,
                                              bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown)
 {
-    // Minimoog: вертикальный чёрный переключатель; при ON — зелёный кончик/индикатор
-    auto r = button.getLocalBounds().toFloat().reduced (1.0f);
+    if (button.getComponentID() == "a440")
+    {
+        // A-440: тёмная кнопка в тон панели; при ON — чуть светлее, надпись зелёная
+        auto r = button.getLocalBounds().toFloat().reduced (1.0f);
+        juce::Colour fillCol (0xff2a2e34);
+        if (button.getToggleState())       fillCol = juce::Colour (0xff363a42);
+        if (shouldDrawButtonAsDown)        fillCol = juce::Colour (0xff1a1c20);
+        if (shouldDrawButtonAsHighlighted) fillCol = juce::Colour (0xff404448);
+        g.setColour (fillCol);
+        g.fillRoundedRectangle (r, 3.0f);
+        g.setColour (juce::Colour (0xff404448));
+        g.drawRoundedRectangle (r, 3.0f, 0.8f);
+        g.setColour (button.getToggleState() ? juce::Colour (0xff90e24a) : button.findColour (juce::ToggleButton::textColourId).withAlpha (1.0f));
+        g.setFont (juce::Font (juce::FontOptions().withHeight (10.0f)));
+        g.drawText (button.getButtonText(), button.getLocalBounds(), juce::Justification::centred);
+        return;
+    }
+    auto fullR = button.getLocalBounds().toFloat().reduced (1.0f);
     const float corner = 3.0f;
+    const bool hasText = button.getButtonText().isNotEmpty();
+    float toggleW = fullR.getWidth();
+    juce::Rectangle<float> r = fullR;
+    if (hasText)
+    {
+        toggleW = juce::jmin (24.0f, fullR.getWidth() * 0.35f);
+        r = fullR.removeFromLeft (toggleW);
+    }
+    // Minimoog: вертикальный чёрный переключатель; при ON — зелёный кончик/индикатор
     g.setColour (juce::Colour (toggleBodyVal));
     g.fillRoundedRectangle (r, corner);
     g.setColour (juce::Colour (panelBorderVal));
     g.drawRoundedRectangle (r, corner, 0.8f);
     bool on = button.getToggleState();
-    // Индикатор: зелёный при ON, серый при OFF (как на Minimoog — горизонтальные тумблеры с зелёным/красным кончиком)
     juce::Colour tipCol = on ? juce::Colour (toggleOnVal) : juce::Colour (toggleOffVal);
     float margin = juce::jmin (r.getWidth(), r.getHeight()) * 0.2f;
     auto tipRect = r.reduced (margin);
@@ -241,5 +265,11 @@ void HardwareLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButto
     {
         g.setColour (tipCol);
         g.fillRoundedRectangle (tipRect, corner - 1.0f);
+    }
+    if (hasText && fullR.getWidth() > 4)
+    {
+        g.setColour (button.findColour (juce::ToggleButton::textColourId));
+        g.setFont (juce::Font (juce::FontOptions().withHeight (juce::jmin (12.0f, fullR.getHeight() - 2.0f))));
+        g.drawText (button.getButtonText(), fullR.reduced (2.0f), juce::Justification::centredLeft, true);
     }
 }
