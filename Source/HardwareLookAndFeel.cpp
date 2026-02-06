@@ -16,66 +16,60 @@ void HardwareLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int
                                             float sliderPos, float rotaryStartAngle, float rotaryEndAngle,
                                             juce::Slider& slider)
 {
-    auto bounds = juce::Rectangle<int> (x, y, width, height).toFloat().reduced (1.0f);
+    auto bounds = juce::Rectangle<int> (x, y, width, height).toFloat();
     const float radius = juce::jmin (bounds.getWidth(), bounds.getHeight()) * 0.5f;
     const float cx = bounds.getCentreX();
     const float cy = bounds.getCentreY();
+    const float bodyRadius = radius * 0.585f;
 
-    // Шкала вокруг ручки: Minimoog — белые/светлые деления и подписи MIN/MAX
-    const float scaleRadius = radius * 1.18f;
-    const float scaleOuter = scaleRadius + juce::jmin (4.0f, radius * 0.2f);
-    g.setColour (juce::Colour (knobScaleVal).withAlpha (0.5f));
-    g.drawEllipse (cx - scaleOuter, cy - scaleOuter, scaleOuter * 2.0f, scaleOuter * 2.0f, 1.0f);
-    const int numTicks = 48;
+    // Тень под ручкой (объёмный эффект)
+    const float shadowOffset = 2.5f;
+    g.setColour (juce::Colour (0x35000000));
+    g.fillEllipse (cx - bodyRadius + shadowOffset, cy - bodyRadius + shadowOffset, bodyRadius * 2.0f, bodyRadius * 2.0f);
+
+    // Корпус: градиент сверху-слева (свет) вниз-вправо (тень) — объёмный вид
+    juce::Colour bodyTop (knobBodyTopVal);
+    juce::Colour bodyBottom (knobBodyBottomVal);
+    juce::ColourGradient bodyGrad (bodyTop, cx - bodyRadius * 0.5f, cy - bodyRadius * 0.6f,
+                                   bodyBottom, cx + bodyRadius * 0.4f, cy + bodyRadius * 0.5f, false);
+    bodyGrad.addColour (0.5f, juce::Colour (knobBodyMidVal));
+    g.setGradientFill (bodyGrad);
+    g.fillEllipse (cx - bodyRadius, cy - bodyRadius, bodyRadius * 2.0f, bodyRadius * 2.0f);
+
+    // Лёгкий блик по верхнему краю корпуса
+    g.setColour (juce::Colour (knobBodyTopVal).withAlpha (0.5f));
+    g.drawEllipse (cx - bodyRadius, cy - bodyRadius, bodyRadius * 2.0f, bodyRadius * 2.0f, 0.8f);
+
+    // Металлическая шкала на всех ручках (вокруг корпуса)
+    const float scaleRadius = bodyRadius - 1.0f;
+    const float scaleOuter = bodyRadius + 1.0f;
+    g.setColour (juce::Colour (knobMetallicVal).withAlpha (0.6f));
+    g.drawEllipse (cx - scaleOuter, cy - scaleOuter, scaleOuter * 2.0f, scaleOuter * 2.0f, 0.8f);
+    const int numTicks = 11;
     for (int i = 0; i < numTicks; ++i)
     {
-        float a = rotaryStartAngle + (rotaryEndAngle - rotaryStartAngle) * (static_cast<float> (i) / (numTicks - 1));
-        float sina = std::sin (a);
-        float cosa = -std::cos (a);
-        bool major = (i % 12 == 0);
-        float r0 = major ? scaleRadius : scaleRadius + 1.0f;
+        float t = static_cast<float> (i) / (numTicks - 1);
+        float a = rotaryStartAngle + (rotaryEndAngle - rotaryStartAngle) * t;
+        float sina = std::sin (a), cosa = -std::cos (a);
+        bool major = (i % 2 == 0);
+        float r0 = major ? scaleRadius : scaleRadius + 1.5f;
         float r1 = scaleOuter;
-        g.setColour (major ? juce::Colour (knobScaleVal) : juce::Colour (knobScaleVal).withAlpha (0.7f));
+        g.setColour (juce::Colour (knobMetallicVal).withAlpha (major ? 0.9f : 0.5f));
         g.drawLine (cx + r0 * sina, cy + r0 * cosa, cx + r1 * sina, cy + r1 * cosa, major ? 1.2f : 0.8f);
     }
-    g.setColour (juce::Colour (knobScaleVal));
-    g.setFont (juce::Font (juce::FontOptions().withHeight (9.0f)));
-    g.drawText ("MIN", cx - scaleOuter - 18, cy + scaleRadius - 4, 16, 12, juce::Justification::centredLeft);
-    g.drawText ("MAX", cx + scaleOuter + 2, cy + scaleRadius - 4, 18, 12, juce::Justification::centredLeft);
 
-    // Тень под ручкой
-    const float shadowOffset = 2.2f;
-    g.setColour (juce::Colour (0x40000000));
-    g.fillEllipse (cx - radius + shadowOffset, cy - radius + shadowOffset, radius * 2.0f, radius * 2.0f);
+    // Центр: чёрная точка
+    const float dotR = juce::jmax (1.5f, radius * 0.12f);
+    g.setColour (juce::Colours::black);
+    g.fillEllipse (cx - dotR, cy - dotR, dotR * 2.0f, dotR * 2.0f);
 
-    // Корпус: Minimoog — чёрный пластик (градиент сверху вниз)
-    juce::Colour bodyTop (knobBodyTopVal);
-    juce::Colour bodyMid (knobBodyMidVal);
-    juce::Colour bodyBottom (knobBodyBottomVal);
-    juce::ColourGradient bodyGrad (bodyTop, cx, cy - radius * 0.6f,
-                                   bodyBottom, cx, cy + radius, false);
-    bodyGrad.addColour (0.5f, bodyMid);
-    g.setGradientFill (bodyGrad);
-    g.fillEllipse (cx - radius, cy - radius, radius * 2.0f, radius * 2.0f);
-
-    const float rimThick = juce::jmax (1.2f, radius * 0.07f);
-    g.setColour (juce::Colour (knobRimVal));
-    g.drawEllipse (cx - radius, cy - radius, radius * 2.0f, radius * 2.0f, rimThick);
-
-    // Указатель: Minimoog — белая линия от центра к краю (не точка)
+    // Указатель: тонкая металлическая линия от центральной точки до края корпуса
     const float angle = rotaryStartAngle + (rotaryEndAngle - rotaryStartAngle) * sliderPos;
-    const float lineInner = radius * 0.25f;
-    const float lineOuter = radius * 0.88f;
+    const float lineInner = dotR * 0.5f;
+    const float lineOuter = bodyRadius - 1.0f;
     float sinA = std::sin (angle), cosA = -std::cos (angle);
-    g.setColour (juce::Colour (knobPointerVal));
-    g.drawLine (cx + lineInner * sinA, cy + lineInner * cosA, cx + lineOuter * sinA, cy + lineOuter * cosA, 2.0f);
-
-    // Центр — тёмный круг (внутренняя «шайба»)
-    const float screwR = radius * 0.30f;
-    g.setColour (juce::Colour (knobRimVal));
-    g.fillEllipse (cx - screwR, cy - screwR, screwR * 2.0f, screwR * 2.0f);
-    g.setColour (juce::Colour (panelBorderVal));
-    g.drawEllipse (cx - screwR, cy - screwR, screwR * 2.0f, screwR * 2.0f, 0.5f);
+    g.setColour (juce::Colour (knobMetallicVal));
+    g.drawLine (cx + lineInner * sinA, cy + lineInner * cosA, cx + lineOuter * sinA, cy + lineOuter * cosA, 1.2f);
 }
 
 //==============================================================================

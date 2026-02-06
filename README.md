@@ -2,7 +2,7 @@
 
 Полифонический модульный синтезатор для macOS в стиле Minimoog, построенный на JUCE.
 
-![ModularSynth](docs/screenshot.png)
+![ModularSynth](../../docs/screenshot.png)
 
 ---
 
@@ -97,8 +97,6 @@ NewProject/
 │   ├── EnvelopeDisplay.h/cpp    # Визуализация огибающей
 │   ├── WaveformSelector.h/cpp   # Выбор формы волны (UI)
 │   └── HardwareLookAndFeel.h/cpp # Стиль ручек, колёс, панелей
-├── docs/
-│   └── screenshot.png            # Скриншот интерфейса (отображается в README)
 ├── CMakeLists.txt
 ├── NewProject.jucer              # Конфигурация Projucer
 └── README.md

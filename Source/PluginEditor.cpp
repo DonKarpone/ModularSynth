@@ -46,7 +46,7 @@ namespace
     }
 
     /** Размер ручки (rotary) — единый для всех секций, как у MOD MIX. */
-    static constexpr int kStandardKnobSize = 52;
+    static constexpr int kStandardKnobSize = 44;
 
     /** Один слот: лейбл сверху, контроль в остатке; всё строго внутри rect. */
     void placeSlot (juce::Rectangle<int> slot, juce::Label& lbl, juce::Component& ctrl, int maxLblH)
@@ -59,17 +59,19 @@ namespace
             ctrl.setBounds (ctrlArea);
     }
 
-    /** Слот для ручки (rotary): лейбл сверху, ручка — квадрат kStandardKnobSize, по центру (как MOD MIX). */
+    /** Слот для ручки (rotary): лейбл сверху, ручка по центру. Добавлен отступ для кольца и шкалы Master Volume. */
+    static constexpr int kKnobPadding = 14;  // отступ для кольца (обрезка убрана, шкала Master Volume внутри)
     void placeKnobSlot (juce::Rectangle<int> slot, juce::Label& lbl, juce::Component& ctrl, int maxLblH)
     {
         if (slot.getWidth() <= 0 || slot.getHeight() <= 0) return;
         int lh = juce::jmin (maxLblH, slot.getHeight() / 4);
         lbl.setBounds (slot.removeFromTop (lh));
-        int knobSize = juce::jmin (kStandardKnobSize, slot.getWidth() - 6, juce::jmax (0, slot.getHeight() - 6));
+        int knobSize = juce::jmin (kStandardKnobSize, slot.getWidth() - 2 * kKnobPadding, juce::jmax (0, slot.getHeight() - 2 * kKnobPadding));
         if (knobSize <= 0) return;
-        int x = slot.getX() + (slot.getWidth() - knobSize) / 2;
-        int y = slot.getY() + (slot.getHeight() - knobSize) / 2;
-        ctrl.setBounds (x, y, knobSize, knobSize);
+        int totalSize = knobSize + 2 * kKnobPadding;
+        int x = slot.getX() + (slot.getWidth() - totalSize) / 2;
+        int y = slot.getY() + (slot.getHeight() - totalSize) / 2;
+        ctrl.setBounds (x, y, totalSize, totalSize);
     }
 
     // Палитра в стиле Minimoog: тёмная панель, кремовые подписи, «дерево» по бокам
@@ -1571,11 +1573,12 @@ void ModularSynthAudioProcessorEditor::resized()
         auto cell = row.removeFromLeft (cellWidth);
         int lh = juce::jmin (18, cell.getHeight() / 4);
         lbl.setBounds (cell.removeFromTop (lh));
-        int knobSize = juce::jmin (kStandardKnobSize, cell.getWidth() - 6, juce::jmax (0, cell.getHeight() - 6));
+        int knobSize = juce::jmin (kStandardKnobSize, cell.getWidth() - 2 * kKnobPadding, juce::jmax (0, cell.getHeight() - 2 * kKnobPadding));
         if (knobSize > 0) {
-            int x = cell.getX() + (cell.getWidth() - knobSize) / 2;
-            int y = cell.getY() + (cell.getHeight() - knobSize) / 2;
-            ctrl.setBounds (x, y, knobSize, knobSize);
+            int totalSize = knobSize + 2 * kKnobPadding;
+            int x = cell.getX() + (cell.getWidth() - totalSize) / 2;
+            int y = cell.getY() + (cell.getHeight() - totalSize) / 2;
+            ctrl.setBounds (x, y, totalSize, totalSize);
         }
     };
 

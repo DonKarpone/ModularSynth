@@ -50,6 +50,7 @@ private:
     static constexpr uint32_t knobBodyBottomVal = 0xff0c0d0e;   // низ/тень
     static constexpr uint32_t knobRimVal        = 0xff181a1c;   // обод (bezel)
     static constexpr uint32_t knobPointerVal    = 0xffffffff;   // белая линия указателя
+    static constexpr uint32_t knobMetallicVal   = 0xffa8acb4;   // металлический (кольцо, указатель, шкала)
     static constexpr uint32_t knobScaleVal      = 0xffe0e2e4;   // белые/светлые деления шкалы
     static constexpr uint32_t knobAccentVal     = 0xffc83030;
     static constexpr uint32_t sliderTrackVal   = 0xff4a90e2;
