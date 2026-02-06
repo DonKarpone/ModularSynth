@@ -223,7 +223,7 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
         slider.setColour (juce::Slider::rotarySliderFillColourId, juce::Colour (0xff4a90e2));
         slider.setColour (juce::Slider::rotarySliderOutlineColourId, juce::Colour (0xff3a3a3a));
         slider.setColour (juce::Slider::thumbColourId, juce::Colour (0xffe0e0e0));
-        slider.setPopupDisplayEnabled (true, false, this, 20);
+        slider.setPopupDisplayEnabled (false, false, this, 20);  // попап только через parameterChanged (мышь + MIDI)
         slider.setColour (juce::Slider::textBoxTextColourId, juce::Colours::white);
         slider.textFromValueFunction = [] (double v) {
             int i = juce::jlimit (0, 4, static_cast<int> (std::round (v)));
@@ -264,7 +264,7 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
         slider.setColour (juce::Slider::thumbColourId, juce::Colour (0xffe0e0e0));
         if (tooltip.isNotEmpty())
             slider.setTooltip (tooltip);
-        slider.setPopupDisplayEnabled (true, false, this, 20);
+        slider.setPopupDisplayEnabled (false, false, this, 20);  // попап только через parameterChanged (мышь + MIDI)
         slider.setColour (juce::Slider::textBoxTextColourId, juce::Colours::white);
         addAndMakeVisible (slider);
         
@@ -345,7 +345,7 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
     // Amplitude Knob
     setupKnob (amplitudeSlider, amplitudeLabel, "VOL", "Volume (0–10, main level)");
     amplitudeSlider.setRange (0.0, 1.0, 0.01);
-    amplitudeSlider.setValue (0.7);
+    amplitudeSlider.setValue (0.85);
     
     // ADSR Sliders (knob style - rotary); 4th arg = tooltip
     auto setupSlider = [this] (juce::Slider& slider, juce::Label& label, const juce::String& labelText,
@@ -358,7 +358,7 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
         slider.setColour (juce::Slider::thumbColourId, juce::Colour (0xffe0e0e0));
         if (tooltip.isNotEmpty())
             slider.setTooltip (tooltip);
-        slider.setPopupDisplayEnabled (true, false, this, 20);
+        slider.setPopupDisplayEnabled (false, false, this, 20);  // попап только через parameterChanged (мышь + MIDI)
         slider.setColour (juce::Slider::textBoxTextColourId, juce::Colours::white);
         addAndMakeVisible (slider);
         
@@ -477,11 +477,11 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
     loudnessSustainAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
         audioProcessor.getValueTreeState(), "loudnessSustain", loudnessSustainSlider);
     
-    // Output section: VOLUME (rotary, 0–10), UNISON, A-440, VOICE DETUNE, POLYPHONIC
-    setupKnob (masterVolumeSlider, masterVolumeLabel, "VOLUME", "Output level (0–10)");
-    masterVolumeSlider.setRange (0.0, 10.0, 0.01);
-    masterVolumeSlider.setValue (7.0);
-    masterVolumeSlider.textFromValueFunction = [] (double v) { return juce::String (v, 1); };
+    // Output section: VOLUME (0–100%), UNISON, A-440, VOICE DETUNE, POLYPHONIC
+    setupKnob (masterVolumeSlider, masterVolumeLabel, "VOLUME", "Output level (0–100%)");
+    masterVolumeSlider.setRange (0.0, 100.0, 0.5);
+    masterVolumeSlider.setValue (70.0);
+    masterVolumeSlider.textFromValueFunction = [] (double v) { return juce::String (static_cast<int> (v)) + "%"; };
     
     unisonLabel.setText ("UNISON", juce::dontSendNotification);
     unisonLabel.setJustificationType (juce::Justification::centred);
@@ -534,6 +534,8 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
     outputSectionLabel.setColour (juce::Label::textColourId, juce::Colours::white);
     addAndMakeVisible (outputSectionLabel);
 
+    addAndMakeVisible (levelMeter);
+
     // Pitch Bend и Mod Wheel (Minimoog-style, слева от клавиатуры)
     auto setupWheel = [this] (juce::Slider& slider, juce::Label& label, const juce::String& labelText,
                               double minVal, double maxVal, double defaultVal, const juce::String& tooltip)
@@ -542,7 +544,7 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
         slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
         slider.setRange (minVal, maxVal, (maxVal - minVal) > 2.0 ? 0.01 : 0.001);
         slider.setValue (defaultVal);
-        slider.setPopupDisplayEnabled (true, false, this, 20);
+        slider.setPopupDisplayEnabled (false, false, this, 20);  // попап только через parameterChanged (мышь + MIDI)
         slider.setColour (juce::Slider::textBoxTextColourId, juce::Colours::white);
         slider.setColour (juce::Slider::trackColourId, juce::Colour (0xff4a90e2));
         slider.setColour (juce::Slider::thumbColourId, juce::Colour (0xffe0e0e0));
@@ -567,6 +569,7 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
         pitchBendSlider.setValue (0.0, juce::sendNotificationSync);
     };
     setupWheel (modWheelSlider, modWheelLabel, "MOD", 0.0, 1.0, 0.0, "Mod Wheel: modulates pitch (Osc Mod) or filter (Filter Mod) when toggles + MOD MIX");
+    modWheelSlider.textFromValueFunction = [] (double v) { return juce::String (juce::jlimit (0, 127, static_cast<int> (std::round (v * 127.0)))); };
     modWheelSlider.setComponentID ("modWheel");
     
     // Банк пресетов: отдельный блок «PRESET» в левой колонке (над EFFECT 1)
@@ -575,81 +578,68 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
     presetLabel.setFont (fontHeight (12.0f));
     presetLabel.setColour (juce::Label::textColourId, juce::Colour (0xff90e24a));
     addAndMakeVisible (presetLabel);
-    presetComboBox.addItem ("Init", 1);
-    presetComboBox.addItem ("Bass", 2);
-    presetComboBox.addItem ("Lead", 3);
-    presetComboBox.addItem ("Pad", 4);
-    presetComboBox.addItem ("Pluck", 5);
-    presetComboBox.addItem ("Strings", 6);
-    presetComboBox.addItem ("Brass", 7);
-    presetComboBox.addItem ("Organ", 8);
-    presetComboBox.addItem ("Synth Bass 2", 9);
-    presetComboBox.addItem ("Dark Pad", 10);
-    presetComboBox.addItem ("Bell", 11);
-    presetComboBox.addItem ("PWM Lead", 12);
-    presetComboBox.addItem ("Sub Boom", 13);
-    presetComboBox.addItem ("Arp Pluck", 14);
-    presetComboBox.setSelectedId (audioProcessor.getCurrentProgramIndex() + 1, juce::dontSendNotification);
+    refreshPresetCombo();
     presetComboBox.onChange = [this] {
-        int idx = presetComboBox.getSelectedId() - 1;
-        if (idx >= 0 && idx < audioProcessor.getNumPrograms())
-            audioProcessor.setCurrentProgram (idx);
+        int id = presetComboBox.getSelectedId();
+        audioProcessor.setSelectedPresetId (id);
+        if (id >= 1 && id <= 14)
+        {
+            audioProcessor.setCurrentProgram (id - 1);
+        }
+        else if (id >= 15)
+        {
+            audioProcessor.loadUserPreset (id - 15);
+        }
     };
-    presetComboBox.setTooltip ("Preset: Init, Bass, Lead, Pad, Pluck, Strings, Brass, Organ, Synth Bass 2, Dark Pad, Bell, PWM Lead, Sub Boom, Arp Pluck");
+    presetComboBox.setTooltip ("Select preset; save new with Save button");
     addAndMakeVisible (presetComboBox);
     
     savePresetButton.setButtonText ("");
     savePresetButton.setComponentID ("savePreset");
-    savePresetButton.setTooltip ("Save current sound to .modularpreset file");
+    savePresetButton.setTooltip ("Save preset (new or replace selected)");
     savePresetButton.onClick = [this] {
-        fileChooser = std::make_unique<juce::FileChooser> ("Save preset",
-            juce::File::getSpecialLocation (juce::File::userDocumentsDirectory),
-            "*.modularpreset");
-        auto* fc = fileChooser.get();
-        fc->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-            [this, fc] (const juce::FileChooser& chooser)
+        int curId = audioProcessor.getSelectedPresetId();
+        juce::String currentName = (curId >= 15) ? audioProcessor.getUserPresetName (curId - 15) : juce::String();
+        auto* aw = new juce::AlertWindow ("Save Preset", "Enter preset name:",
+            juce::MessageBoxIconType::NoIcon, this);
+        aw->addTextEditor ("name", currentName, "Preset name", false);
+        aw->getTextEditor ("name")->setSelectAllWhenFocused (true);
+        aw->addButton ("Save", 1);
+        aw->addButton ("Cancel", 0);
+        aw->setEscapeKeyCancels (true);
+        aw->enterModalState (true, juce::ModalCallbackFunction::create ([this, aw, curId] (int r)
+        {
+            juce::String name = (r == 1) ? aw->getTextEditorContents ("name").trim() : juce::String();
+            if (r != 1 || name.isEmpty())
+                { delete aw; return; }
+            int userIdx = (curId >= 15) ? (curId - 15) : -1;
+            juce::String existingName = (userIdx >= 0) ? audioProcessor.getUserPresetName (userIdx) : juce::String();
+            if (userIdx >= 0 && name == existingName)
             {
-                juce::File f = chooser.getResult();
-                if (f == juce::File())
-                    { if (fileChooser.get() == fc) fileChooser.reset(); return; }
-                if (f.getFileExtension().isEmpty())
-                    f = f.withFileExtension ("modularpreset");
+                if (! juce::NativeMessageBox::showOkCancelBox (juce::MessageBoxIconType::QuestionIcon,
+                    "Replace Preset", "Replace preset \"" + name + "\" with current settings?",
+                    this, nullptr))
+                    { delete aw; return; }
                 juce::MemoryBlock block;
-                audioProcessor.getStateInformation (block);
-                if (f.replaceWithData (block.getData(), block.getSize()))
-                {
-                    juce::Component::SafePointer<ModularSynthAudioProcessorEditor> sp (this);
-                    juce::Timer::callAfterDelay (400, [sp] { if (sp != nullptr) sp->savePresetButton.repaint(); });
-                }
-                if (fileChooser.get() == fc)
-                    fileChooser.reset();
-            });
+                audioProcessor.getPresetState (block);
+                audioProcessor.replaceUserPreset (userIdx, block);
+            }
+            else
+            {
+                juce::MemoryBlock block;
+                audioProcessor.getPresetState (block);
+                audioProcessor.addUserPreset (name, block);
+                refreshPresetCombo();
+                int newId = 15 + audioProcessor.getNumUserPresets() - 1;
+                audioProcessor.setSelectedPresetId (newId);
+                presetComboBox.setSelectedId (newId, juce::sendNotification);
+            }
+            juce::Component::SafePointer<ModularSynthAudioProcessorEditor> sp (this);
+            juce::Timer::callAfterDelay (400, [sp] { if (sp != nullptr) sp->savePresetButton.repaint(); });
+            delete aw;
+        }));
     };
     addAndMakeVisible (savePresetButton);
-
-    loadPresetButton.setButtonText ("");
-    loadPresetButton.setComponentID ("loadPreset");
-    loadPresetButton.onClick = [this] {
-        fileChooser = std::make_unique<juce::FileChooser> ("Load preset",
-            juce::File::getSpecialLocation (juce::File::userDocumentsDirectory),
-            "*.modularpreset");
-        auto* fc = fileChooser.get();
-        fc->launchAsync (juce::FileBrowserComponent::openMode,
-            [this, fc] (const juce::FileChooser& chooser)
-            {
-                juce::File f = chooser.getResult();
-                if (f.existsAsFile())
-                {
-                    juce::MemoryBlock block;
-                    if (f.loadFileAsData (block))
-                        audioProcessor.setStateInformation (block.getData(), static_cast<int> (block.getSize()));
-                }
-                if (fileChooser.get() == fc)
-                    fileChooser.reset();
-            });
-    };
-    loadPresetButton.setTooltip ("Load preset from .modularpreset file");
-    addAndMakeVisible (loadPresetButton);
 
     // MIDI Learn: привязка CC к параметрам без DAW (клик по контролу → следующий CC привязывается к нему)
     midiLearnButton.setButtonText ("MIDI Learn");
@@ -675,13 +665,13 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
     synthSectionLabel.setColour (juce::Label::textColourId, juce::Colours::white);
     addAndMakeVisible (synthSectionLabel);
     
-    filterBlockLabel.setText ("FILTER", juce::dontSendNotification);
+    filterBlockLabel.setText ("FILTER (VCF)", juce::dontSendNotification);
     filterBlockLabel.setJustificationType (juce::Justification::centred);
     filterBlockLabel.setFont (fontHeight (11.0f));
     filterBlockLabel.setColour (juce::Label::textColourId, juce::Colours::white);
     addAndMakeVisible (filterBlockLabel);
     
-    loudnessBlockLabel.setText ("LOUDNESS COUNTER", juce::dontSendNotification);
+    loudnessBlockLabel.setText ("CONTOUR (VCA)", juce::dontSendNotification);
     loudnessBlockLabel.setJustificationType (juce::Justification::centred);
     loudnessBlockLabel.setFont (fontHeight (11.0f));
     loudnessBlockLabel.setColour (juce::Label::textColourId, juce::Colours::white);
@@ -794,6 +784,23 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
     arpHostSyncToggle.setTooltip ("Sync tempo to host BPM");
     addAndMakeVisible (arpHostSyncToggle);
 
+    setupKnob (arpSwingSlider, arpSwingLabel, "SWING", "Arpeggiator swing (0–100%, shuffle feel)");
+    arpSwingSlider.setRange (0.0, 1.0, 0.01);
+    arpSwingSlider.setValue (0.0);
+    arpSwingSlider.textFromValueFunction = [] (double v) { return juce::String (static_cast<int> (v * 100)) + "%"; };
+
+    arpRateLabel.setText ("RATE", juce::dontSendNotification);
+    arpRateLabel.setJustificationType (juce::Justification::centred);
+    arpRateLabel.setFont (fontHeight (9.0f));
+    arpRateLabel.setColour (juce::Label::textColourId, juce::Colours::lightgrey);
+    addAndMakeVisible (arpRateLabel);
+    arpRateCombo.addItem ("1/4", 1);
+    arpRateCombo.addItem ("1/8", 2);
+    arpRateCombo.addItem ("1/16", 3);
+    arpRateCombo.setSelectedId (3, juce::dontSendNotification);
+    arpRateCombo.setTooltip ("Step rate: 1/4, 1/8 or 1/16 note (relative to BPM)");
+    addAndMakeVisible (arpRateCombo);
+
     arpEnableAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
         audioProcessor.getValueTreeState(), "arpEnabled", arpEnableToggle);
     arpModeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (
@@ -806,6 +813,10 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
         audioProcessor.getValueTreeState(), "arpOctaves", arpOctavesSlider);
     arpHostSyncAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
         audioProcessor.getValueTreeState(), "arpHostSync", arpHostSyncToggle);
+    arpSwingAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
+        audioProcessor.getValueTreeState(), "arpSwing", arpSwingSlider);
+    arpRateAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (
+        audioProcessor.getValueTreeState(), "arpRate", arpRateCombo);
     
     // Setup envelope display
     addAndMakeVisible (envelopeDisplay);
@@ -859,7 +870,17 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
     {
         c.setComponentID (paramId);
         c.addMouseListener (&midiLearnTargetListener, false);
+        paramToComponentMap[paramId] = &c;
     };
+
+    // Попап для отображения значений при управлении MIDI-контроллером
+    paramPopupLabel.setColour (juce::Label::backgroundColourId, juce::Colour (0xe0202020));
+    paramPopupLabel.setColour (juce::Label::textColourId, juce::Colours::white);
+    paramPopupLabel.setColour (juce::Label::outlineColourId, juce::Colours::transparentBlack);
+    paramPopupLabel.setFont (juce::Font (juce::FontOptions().withHeight (14.0f)));
+    paramPopupLabel.setJustificationType (juce::Justification::centred);
+    paramPopupLabel.setVisible (false);
+    addChildComponent (paramPopupLabel);
     makeLearnable (waveformSelector, "waveform");
     makeLearnable (waveform2Selector, "waveform2");
     makeLearnable (waveform3Selector, "waveform3");
@@ -900,6 +921,12 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
     makeLearnable (arpGateSlider, "arpGate");
     makeLearnable (arpOctavesSlider, "arpOctaves");
     makeLearnable (arpHostSyncToggle, "arpHostSync");
+    makeLearnable (arpSwingSlider, "arpSwing");
+    makeLearnable (arpRateCombo, "arpRate");
+
+    // Слушатель изменений параметров (в т.ч. через MIDI CC) — показ попапа
+    for (const auto& pair : paramToComponentMap)
+        audioProcessor.getValueTreeState().addParameterListener (pair.first, this);
 
     midiKeyboard = std::make_unique<juce::MidiKeyboardComponent> (audioProcessor.getMidiKeyboardState(),
                                                                     juce::MidiKeyboardComponent::horizontalKeyboard);
@@ -926,11 +953,107 @@ ModularSynthAudioProcessorEditor::ModularSynthAudioProcessorEditor (ModularSynth
 
 ModularSynthAudioProcessorEditor::~ModularSynthAudioProcessorEditor()
 {
+    for (const auto& pair : paramToComponentMap)
+        audioProcessor.getValueTreeState().removeParameterListener (pair.first, this);
     setLookAndFeel (nullptr);  // Release before destroying HardwareLookAndFeel
     stopTimer();
     audioProcessor.getMidiKeyboardState().removeListener (this);
     if (audioProcessor.getMidiLearnMode())
         audioProcessor.setMidiLearnMode (false);
+}
+
+//==============================================================================
+void ModularSynthAudioProcessorEditor::parameterChanged (const juce::String& parameterID, float newValue)
+{
+    auto it = paramToComponentMap.find (parameterID);
+    if (it == paramToComponentMap.end()) return;
+
+    juce::Component* target = it->second;
+    auto* param = audioProcessor.getValueTreeState().getParameter (parameterID);
+    if (param == nullptr) return;
+
+    juce::String text = param->getCurrentValueAsText();
+    if (parameterID == "modWheel")
+    {
+        // Mod Wheel: 0–127 (как у всех синтезаторов)
+        text = juce::String (juce::jlimit (0, 127, static_cast<int> (std::round (newValue * 127.0f))));
+    }
+    else if (parameterID == "pitchBend")
+    {
+        // Pitch Bend: вверху 127, центр 0, внизу -127
+        float bend = 0.0f;
+        if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (param))
+            bend = ranged->convertFrom0to1 (param->getValue());
+        else
+            bend = newValue * 2.0f - 1.0f;
+        int val = juce::jlimit (-127, 127, static_cast<int> (std::round (bend * 127.0f)));
+        text = juce::String (val);
+    }
+    else if (auto* slider = dynamic_cast<juce::Slider*> (target))
+    {
+        if (slider->textFromValueFunction)
+        {
+            double val = slider->getValue();
+            if (parameterID == "osc1Footage" || parameterID == "osc2Footage" || parameterID == "osc3Footage")
+                val = static_cast<double> (juce::jlimit (0, 4, static_cast<int> (std::round (param->getValue() * 4.0f))));
+            text = slider->getTextFromValue (val);
+        }
+    }
+    else if (auto* toggle = dynamic_cast<juce::ToggleButton*> (target))
+        text = newValue >= 0.5f ? "On" : "Off";
+    else if (auto* combo = dynamic_cast<juce::ComboBox*> (target))
+        text = combo->getText();
+
+    juce::MessageManager::callAsync ([this, target, text]()
+    {
+        if (target != nullptr && target->isShowing())
+            showParamPopup (target, text);
+    });
+}
+
+void ModularSynthAudioProcessorEditor::refreshPresetCombo()
+{
+    presetComboBox.clear (juce::dontSendNotification);
+    presetComboBox.addItem ("Init", 1);
+    presetComboBox.addItem ("Bass", 2);
+    presetComboBox.addItem ("Lead", 3);
+    presetComboBox.addItem ("Pad", 4);
+    presetComboBox.addItem ("Pluck", 5);
+    presetComboBox.addItem ("Strings", 6);
+    presetComboBox.addItem ("Brass", 7);
+    presetComboBox.addItem ("Organ", 8);
+    presetComboBox.addItem ("Synth Bass 2", 9);
+    presetComboBox.addItem ("Dark Pad", 10);
+    presetComboBox.addItem ("Bell", 11);
+    presetComboBox.addItem ("PWM Lead", 12);
+    presetComboBox.addItem ("Sub Boom", 13);
+    presetComboBox.addItem ("Arp Pluck", 14);
+    for (int i = 0; i < audioProcessor.getNumUserPresets(); ++i)
+        presetComboBox.addItem (audioProcessor.getUserPresetName (i), 15 + i);
+    int sel = audioProcessor.getSelectedPresetId();
+    presetComboBox.setSelectedId (sel > 0 ? sel : 1, juce::dontSendNotification);
+}
+
+void ModularSynthAudioProcessorEditor::showParamPopup (juce::Component* target, const juce::String& text)
+{
+    if (target == nullptr || ! target->isShowing()) return;
+
+    paramPopupLabel.setText (text, juce::dontSendNotification);
+    juce::GlyphArrangement ga;
+    ga.addLineOfText (paramPopupLabel.getFont(), text, 0.0f, 0.0f);
+    int textW = static_cast<int> (std::ceil (ga.getBoundingBox (0, -1, true).getWidth())) + 16;
+    paramPopupLabel.setSize (juce::jmax (50, textW), 26);
+
+    auto area = getLocalArea (target, target->getLocalBounds());
+    int x = area.getCentreX() - paramPopupLabel.getWidth() / 2;
+    int y = area.getY() - paramPopupLabel.getHeight() - 4;
+    x = juce::jlimit (4, getWidth() - paramPopupLabel.getWidth() - 4, x);
+    y = juce::jmax (4, y);
+
+    paramPopupLabel.setBounds (x, y, paramPopupLabel.getWidth(), paramPopupLabel.getHeight());
+    paramPopupLabel.setVisible (true);
+    paramPopupLabel.toFront (false);
+    popupShowTimeMs = juce::Time::getMillisecondCounter();
 }
 
 //==============================================================================
@@ -952,6 +1075,17 @@ void ModularSynthAudioProcessorEditor::handleNoteOff (juce::MidiKeyboardState* s
 //==============================================================================
 void ModularSynthAudioProcessorEditor::timerCallback()
 {
+    // Скрыть попап MIDI-параметра после паузы
+    if (paramPopupLabel.isVisible() && popupShowTimeMs > 0)
+    {
+        auto elapsed = juce::Time::getMillisecondCounter() - popupShowTimeMs;
+        if (elapsed >= kParamPopupDurationMs)
+        {
+            paramPopupLabel.setVisible (false);
+            popupShowTimeMs = 0;
+        }
+    }
+
     // Synchronize waveform selectors with parameter values (in case they change externally, e.g., from preset)
     auto* waveformParam = audioProcessor.getValueTreeState().getParameter ("waveform");
     if (waveformParam != nullptr)
@@ -990,18 +1124,29 @@ void ModularSynthAudioProcessorEditor::timerCallback()
     syncRangeSlider ("osc2Footage", osc2RangeSlider);
     syncRangeSlider ("osc3Footage", osc3RangeSlider);
     
-    // Синхронизация комбобокса пресетов с текущим программой (на случай смены хостом)
-    int prog = audioProcessor.getCurrentProgramIndex() + 1;
-    if (presetComboBox.getSelectedId() != prog)
-        presetComboBox.setSelectedId (juce::jlimit (1, 14, prog), juce::dontSendNotification);
+    // Синхронизация комбобокса пресетов с текущим выбором (на случай смены хостом)
+    int sel = audioProcessor.getSelectedPresetId();
+    if (presetComboBox.getSelectedId() != sel)
+        presetComboBox.setSelectedId (sel > 0 ? sel : 1, juce::dontSendNotification);
     
-    // Обновление индикатора уровня у Output (контентная область)
+    // Обновление LevelMeter (передаём стерео уровни из процессора)
+    float l, r, pL, pR;
+    int ov;
+    audioProcessor.getMeterLevels (&l, &r, &pL, &pR, &ov);
+    levelMeter.setLevels (l, r);
+    levelMeter.setPeakHold (pL, pR);
+    levelMeter.setOverloadCount (ov);
+
+    // Область LevelMeter + Output для repaint
     const int woodStripWidth = 16;
     int kh = juce::jlimit (120, 250, static_cast<int> (getHeight() * 0.18f));
-    auto contentForOutput = getLocalBounds().withTrimmedLeft (woodStripWidth).withTrimmedRight (woodStripWidth)
-                               .withTrimmedTop (52).withTrimmedBottom (kh + 10);
-    auto outputArea = contentForOutput.removeFromRight (130).reduced (10, 20);
-    repaint (outputArea.withWidth (14));
+    const int scopeH = 56;
+    int ktop = getHeight() - kh;
+    int ctop = 72;
+    int cheight = juce::jmax (60, ktop - scopeH - 35 - ctop);
+    const int outputStripW = 215;
+    auto meterOutputRect = juce::Rectangle<int> (getWidth() - woodStripWidth - outputStripW, ctop, outputStripW, cheight);
+    repaint (meterOutputRect);
     
     // Обновление осциллографа
     const int scopeHeight = 56;
@@ -1036,8 +1181,8 @@ void ModularSynthAudioProcessorEditor::paint (juce::Graphics& g)
     int blockSpacing = blockSpacingPx (scale);
     int minCtrl = minControlSize (scale);
 
-    // Резервируем полосу OUTPUT (130 px) справа — как в resized(), иначе панели рисуются шире и контент смещается влево
-    const int masterStripWidth = 130;
+    // Резервируем полосу OUTPUT + LevelMeter (215 px) справа
+    const int masterStripWidth = 215;
     bounds.removeFromRight (masterStripWidth);
     bounds.removeFromRight (blockSpacing);
 
@@ -1089,36 +1234,21 @@ void ModularSynthAudioProcessorEditor::paint (juce::Graphics& g)
     // Центр: блок MODIFIER
     drawHardwarePanel (g, synthBlock.toFloat().reduced (1));
 
-    // OUTPUT section — панель справа (VOLUME, UNISON, A-440, VOICE DETUNE, POLYPHONIC)
-    auto contentForOutput = getLocalBounds().withTrimmedLeft (woodStripWidth).withTrimmedRight (woodStripWidth)
-                               .withTrimmedTop (52).withTrimmedBottom (keyboardHeight + 10);
-    auto outputArea = contentForOutput.removeFromRight (130).reduced (10, 20);
+    // OUTPUT section — LevelMeter + панель справа; высота как у ARPEGGIATOR
+    const int outputStripWidth = 215;
+    const int meterWidth = 62;
+    int keyboardTop = totalHeight - keyboardHeight;
+    int contentTop = 72;
+    int outputSectionHeight = keyboardTop - scopeHeight - 35 - contentTop;
+    int outputStripX = getWidth() - woodStripWidth - outputStripWidth;
+    auto rightStrip = juce::Rectangle<int> (outputStripX, contentTop,
+                                            outputStripWidth, juce::jmax (60, outputSectionHeight)).reduced (4, 0);
+    auto meterArea = rightStrip.removeFromLeft (meterWidth);
+    drawHardwarePanel (g, meterArea.toFloat().reduced (1), 4.0f);
+    auto outputArea = rightStrip.reduced (6, 0);
     drawHardwarePanel (g, outputArea.toFloat().reduced (1), 5.0f);
-    // Индикатор уровня выхода: зелёная шкала (peak после Output)
-    auto meterStrip = outputArea.withWidth (14);
-    float level = audioProcessor.getOutputLevel();
-    float maxLevel = 1.5f;
-    float norm = juce::jlimit (0.0f, 1.0f, level / maxLevel);
-    auto strip = meterStrip.toFloat();
-    g.setColour (panelFill.darker (0.3f));
-    g.fillRoundedRectangle (strip.reduced (1), 2.0f);
-    if (norm > 0.0001f)
-    {
-        float innerH = juce::jmax (0.0f, strip.getHeight() - 4.0f);
-        float barH = juce::jmin (norm * innerH, innerH);
-        // Заливка от низа полосы вверх — зелёная индикация выходного уровня
-        float barY = strip.getBottom() - 2.0f - barH;
-        juce::Rectangle<float> bar (strip.getX() + 2, barY, strip.getWidth() - 4, barH);
-        bar = bar.getIntersection (strip.reduced (1));
-        if (bar.getHeight() > 0.5f)
-        {
-            g.setColour (juce::Colour (0xff20c020));  // зелёная индикация Master
-            g.fillRoundedRectangle (bar, 1.5f);
-        }
-    }
     
     // Осциллограф: полоса над клавиатурой (ширина = ровно по клавишам, без пустого места справа)
-    int keyboardTop = totalHeight - keyboardHeight;
     int scopeTop = keyboardTop - 10 - scopeHeight - 5;
     int keyboardLeft = woodStripWidth + kWheelsAreaWidth;
     int keyboardWidth = getWidth() - (woodStripWidth * 2) - kWheelsAreaWidth - 10;
@@ -1187,7 +1317,6 @@ void ModularSynthAudioProcessorEditor::resized()
     x += comboW + m;
     savePresetButton.setBounds (x, 4, btnW, th - 8);
     x += btnW + m;
-    loadPresetButton.setBounds (x, 4, btnW, th - 8);
     x += btnW + m;
     int learnBtnW = juce::jlimit (72, titleArea.getRight() - x - m, 88);
     midiLearnButton.setBounds (x, 4, learnBtnW, th - 8);
@@ -1247,8 +1376,8 @@ void ModularSynthAudioProcessorEditor::resized()
     int blockSpacing = blockSpacingPx (scale);
     int minCtrl = minControlSize (scale);
 
-    // Резервируем полосу OUTPUT (130 px) справа — так же, как в paint()
-    const int outputStripWidth = 130;
+    // Резервируем полосу OUTPUT + LevelMeter (215 px) справа
+    const int outputStripWidth = 215;
     bounds.removeFromRight (outputStripWidth);
     bounds.removeFromRight (blockSpacing);
 
@@ -1453,7 +1582,7 @@ void ModularSynthAudioProcessorEditor::resized()
     // FILTER block: заголовок и три колонки по центру (равные отступы слева и справа)
     auto filterHeaderRow = synthBlock.removeFromTop (blockHeaderH);
     const int filterBlockCentreX = filterHeaderRow.getX() + filterHeaderRow.getWidth() / 2;
-    filterBlockLabel.setBounds (filterBlockCentreX - 50, filterHeaderRow.getY(), 100, filterHeaderRow.getHeight());
+    filterBlockLabel.setBounds (filterBlockCentreX - 60, filterHeaderRow.getY(), 120, filterHeaderRow.getHeight());
     auto filterRow1 = synthBlock.removeFromTop (juce::jmin (synthRowHeight, synthBlock.getHeight()));
     int w1 = synthItemWidth;
     int filterRow1ContentW = synthRowContentW;
@@ -1488,7 +1617,7 @@ void ModularSynthAudioProcessorEditor::resized()
 
     envelopeDisplay.setBounds (envelopeDisplayArea);
 
-    // ARPEGGIATOR block (right of MODIFIER)
+    // ARPEGGIATOR block (right of MODIFIER) — ручки по две в ряд
     if (arpBlock.getWidth() > 0 && arpBlock.getHeight() > 0)
     {
         arpBlock.reduce (6, 6);
@@ -1499,8 +1628,8 @@ void ModularSynthAudioProcessorEditor::resized()
         arpeggiatorSectionLabel.setBounds (arpCentreX - arpLabelW / 2, arpHeaderRow.getY(), arpLabelW, arpHeaderRow.getHeight());
         int arpRowH = juce::jmax (36, (arpBlock.getHeight() - 8) / 6);
         int arpLblH = juce::jmin (12, arpRowH / 4);
-        const int arpContentW = juce::jmin (100, arpBlock.getWidth() - 8);
-        const int arpLeft = arpBlock.getX() + (arpBlock.getWidth() - arpContentW) / 2;
+        const int arpColW = (arpBlock.getWidth() - 4) / 2;
+        const int arpGap = 4;
 
         auto arpRow1 = arpBlock.removeFromTop (arpRowH);
         arpEnableLabel.setBounds (arpRow1.removeFromTop (arpLblH));
@@ -1509,29 +1638,43 @@ void ModularSynthAudioProcessorEditor::resized()
                                    arpRow1.getY() + (arpRow1.getHeight() - arpTogSz) / 2, arpTogSz, arpTogSz);
 
         auto arpRow2 = arpBlock.removeFromTop (arpRowH);
-        arpModeLabel.setBounds (arpLeft, arpRow2.getY(), arpContentW, arpLblH);
-        arpModeCombo.setBounds (arpLeft, arpRow2.getY() + arpLblH, arpContentW, juce::jmin (22, arpRow2.getHeight() - arpLblH - 2));
+        arpModeLabel.setBounds (arpRow2.getX(), arpRow2.getY(), arpRow2.getWidth(), arpLblH);
+        arpModeCombo.setBounds (arpRow2.getX(), arpRow2.getY() + arpLblH, arpRow2.getWidth(), juce::jmin (22, arpRow2.getHeight() - arpLblH - 2));
 
-        auto arpRow3 = arpBlock.removeFromTop (arpRowH);
-        placeKnobSlot (juce::Rectangle<int> (arpLeft, arpRow3.getY(), arpContentW, arpRow3.getHeight()), arpTempoLabel, arpTempoSlider, arpLblH);
-        auto arpRow4 = arpBlock.removeFromTop (arpRowH);
-        placeKnobSlot (juce::Rectangle<int> (arpLeft, arpRow4.getY(), arpContentW, arpRow4.getHeight()), arpGateLabel, arpGateSlider, arpLblH);
-        auto arpRow5 = arpBlock.removeFromTop (arpRowH);
-        placeKnobSlot (juce::Rectangle<int> (arpLeft, arpRow5.getY(), arpContentW, arpRow5.getHeight()), arpOctavesLabel, arpOctavesSlider, arpLblH);
+        // Ряд: TEMPO | GATE
+        auto arpRowKnobs1 = arpBlock.removeFromTop (arpRowH);
+        placeKnobSlot (arpRowKnobs1.removeFromLeft (arpColW), arpTempoLabel, arpTempoSlider, arpLblH);
+        arpRowKnobs1.removeFromLeft (arpGap);
+        placeKnobSlot (arpRowKnobs1, arpGateLabel, arpGateSlider, arpLblH);
 
-        auto arpRowSync = arpBlock.removeFromTop (arpRowH);
-        arpHostSyncLabel.setBounds (arpRowSync.removeFromTop (arpLblH));
-        int arpSyncSz = juce::jmin (28, arpRowSync.getWidth() - 6, arpRowSync.getHeight() - 4);
-        arpHostSyncToggle.setBounds (arpRowSync.getX() + (arpRowSync.getWidth() - arpSyncSz) / 2,
-                                     arpRowSync.getY() + (arpRowSync.getHeight() - arpSyncSz) / 2, arpSyncSz, arpSyncSz);
+        // Ряд: OCTAVES | SWING
+        auto arpRowKnobs2 = arpBlock.removeFromTop (arpRowH);
+        placeKnobSlot (arpRowKnobs2.removeFromLeft (arpColW), arpOctavesLabel, arpOctavesSlider, arpLblH);
+        arpRowKnobs2.removeFromLeft (arpGap);
+        placeKnobSlot (arpRowKnobs2, arpSwingLabel, arpSwingSlider, arpLblH);
+
+        // Ряд: RATE | HOST SYNC
+        auto arpRowRateSync = arpBlock.removeFromTop (arpRowH);
+        arpRateLabel.setBounds (arpRowRateSync.getX(), arpRowRateSync.getY(), arpColW, arpLblH);
+        arpRateCombo.setBounds (arpRowRateSync.getX(), arpRowRateSync.getY() + arpLblH, arpColW, juce::jmin (22, arpRowRateSync.getHeight() - arpLblH - 2));
+        arpRowRateSync.removeFromLeft (arpColW + arpGap);
+        arpHostSyncLabel.setBounds (arpRowRateSync.removeFromTop (arpLblH));
+        int arpSyncSz = juce::jmin (28, arpRowRateSync.getWidth() - 6, arpRowRateSync.getHeight() - 4);
+        arpHostSyncToggle.setBounds (arpRowRateSync.getX() + (arpRowRateSync.getWidth() - arpSyncSz) / 2,
+                                     arpRowRateSync.getY() + (arpRowRateSync.getHeight() - arpSyncSz) / 2, arpSyncSz, arpSyncSz);
     }
 
-    // OUTPUT section (right side): VOLUME, UNISON, A-440, VOICE DETUNE, POLYPHONIC
-    auto contentForOutput = getLocalBounds().withTrimmedLeft (woodStripWidth).withTrimmedRight (woodStripWidth)
-                               .withTrimmedTop (52).withTrimmedBottom (keyboardHeight + 10);
-    auto outputBlock = contentForOutput.removeFromRight (outputStripWidth).reduced (10, 20);
-    outputBlock.removeFromLeft (14);  // место под индикатор уровня (рисуется в paint)
-    
+    // OUTPUT section (right side): LevelMeter + VOLUME, UNISON, A-440 — высота как у ARPEGGIATOR
+    int contentTop = 72;
+    int outputSectionHeight = keyboardTop - scopeHeight - 35 - contentTop;
+    const int meterWidth = 62;
+    int outputStripX = getWidth() - woodStripWidth - outputStripWidth;
+    auto rightStrip = juce::Rectangle<int> (outputStripX, contentTop,
+                                            outputStripWidth, juce::jmax (60, outputSectionHeight)).reduced (4, 0);
+    auto meterArea = rightStrip.removeFromLeft (meterWidth).reduced (4, 4);
+    levelMeter.setBounds (meterArea);
+
+    auto outputBlock = rightStrip.reduced (6, 0);
     const int outHeaderH = 22;
     const int outRowH = juce::jmax (36, (outputBlock.getHeight() - outHeaderH - 20) / 3);
     outputSectionLabel.setBounds (outputBlock.removeFromTop (outHeaderH).reduced (2, 0));

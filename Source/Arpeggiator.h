@@ -48,10 +48,13 @@ public:
     void setMode (Mode newMode);
     void setTempo (float bpm);
     void setGate (float gatePercentage);  // 0.1 .. 1.0
+    void setSwing (float swingAmount);    // 0..1: 0=straight, 1=max shuffle
     void setOctaveRange (int range);      // 1..4
     void setNotePattern (const std::vector<int>& pattern);
     void setHostSync (bool useHostBpm);
     void setHostTempo (float bpm);        // From playhead when sync enabled
+    /** Step rate: 0=1/4, 1=1/8, 2=1/16 (steps per beat) */
+    void setStepRate (int rate);
 
     void noteOn (int noteNumber, float velocity);
     void noteOff (int noteNumber);
@@ -79,16 +82,16 @@ private:
     int currentPlayingNote = -1;  // Note being held (for gate-off)
     double stepSize = 0.0;
     double sampleCounter = 0.0;
-    double gateTimeSamples = 0.0;
-    double gateEndSample = -1.0;
     bool gateOpen = false;
 
     Mode currentMode = Mode::Off;
     float tempoBpm = 120.0f;
     float gatePercentage = 0.8f;
+    float swingAmount = 0.0f;  // 0=straight, 1=max shuffle
     int octaveRange = 1;
     bool hostSync = false;
     float hostTempoBpm = 120.0f;
+    int stepRate = 2;  // 0=1/4, 1=1/8, 2=1/16
 
     double sampleRate = 44100.0;
 

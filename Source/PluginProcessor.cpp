@@ -351,11 +351,107 @@ void ModularSynthAudioProcessor::changeProgramName (int index, const juce::Strin
     juce::ignoreUnused (index, newName);
 }
 
+int ModularSynthAudioProcessor::getNumUserPresets() const
+{
+    return static_cast<int> (userPresets.size());
+}
+
+juce::String ModularSynthAudioProcessor::getUserPresetName (int index) const
+{
+    if (index >= 0 && index < static_cast<int> (userPresets.size()))
+        return userPresets[static_cast<size_t> (index)].first;
+    return {};
+}
+
+void ModularSynthAudioProcessor::addUserPreset (const juce::String& name, const juce::MemoryBlock& state)
+{
+    userPresets.push_back ({ name, state });
+}
+
+void ModularSynthAudioProcessor::replaceUserPreset (int index, const juce::MemoryBlock& state)
+{
+    if (index >= 0 && index < static_cast<int> (userPresets.size()))
+        userPresets[static_cast<size_t> (index)].second = state;
+}
+
+void ModularSynthAudioProcessor::loadUserPreset (int index)
+{
+    if (index < 0 || index >= static_cast<int> (userPresets.size()))
+        return;
+    const auto& block = userPresets[static_cast<size_t> (index)].second;
+    applyPresetState (block.getData(), static_cast<int> (block.getSize()));
+}
+
+void ModularSynthAudioProcessor::getPresetState (juce::MemoryBlock& dest)
+{
+    auto state = parameters.copyState();
+    std::unique_ptr<juce::XmlElement> paramsXml (state.createXml());
+    juce::XmlElement root ("ModularSynthPreset");
+    root.addChildElement (paramsXml.release());
+    juce::XmlElement midiNode ("MidiLearn");
+    {
+        juce::ScopedLock sl (const_cast<juce::CriticalSection&> (midiLearnLock));
+        for (const auto& pair : midiCCToParamMap)
+        {
+            auto* e = new juce::XmlElement ("map");
+            e->setAttribute ("ch", static_cast<int> (pair.first >> 8));
+            e->setAttribute ("cc", static_cast<int> (pair.first & 0xFF));
+            e->setAttribute ("param", pair.second);
+            midiNode.addChildElement (e);
+        }
+        for (const auto& pair : midiPitchBendToParamMap)
+        {
+            auto* e = new juce::XmlElement ("pb");
+            e->setAttribute ("ch", pair.first);
+            e->setAttribute ("param", pair.second);
+            midiNode.addChildElement (e);
+        }
+    }
+    root.addChildElement (new juce::XmlElement (midiNode));
+    copyXmlToBinary (root, dest);
+}
+
+void ModularSynthAudioProcessor::applyPresetState (const void* data, int sizeInBytes)
+{
+    std::unique_ptr<juce::XmlElement> xml (getXmlFromBinary (data, sizeInBytes));
+    if (xml.get() == nullptr || xml->getTagName() != "ModularSynthPreset")
+        return;
+    auto* paramsChild = xml->getChildElement (0);
+    if (paramsChild != nullptr)
+        parameters.replaceState (juce::ValueTree::fromXml (*paramsChild));
+    auto* midiNode = xml->getChildByName ("MidiLearn");
+    if (midiNode != nullptr)
+    {
+        juce::ScopedLock sl (midiLearnLock);
+        midiCCToParamMap.clear();
+        midiPitchBendToParamMap.clear();
+        for (auto* e : midiNode->getChildIterator())
+        {
+            if (e->getTagName() == "pb" && e->hasAttribute ("ch") && e->hasAttribute ("param"))
+                midiPitchBendToParamMap[e->getIntAttribute ("ch")] = e->getStringAttribute ("param");
+            else if (e->hasAttribute ("ch") && e->hasAttribute ("cc") && e->hasAttribute ("param"))
+            {
+                const uint32_t key = makeCCKey (e->getIntAttribute ("ch"), e->getIntAttribute ("cc"));
+                midiCCToParamMap[key] = e->getStringAttribute ("param");
+            }
+        }
+    }
+}
+
 void ModularSynthAudioProcessor::getScopeReadBuffer (const float** outData, int* outCount) const
 {
     int readIdx = 1 - scopeWriteIndex.load (std::memory_order_acquire);
     *outData = scopeBuffers[static_cast<size_t>(readIdx)].data();
     *outCount = scopeSize;
+}
+
+void ModularSynthAudioProcessor::getMeterLevels (float* outL, float* outR, float* outPeakL, float* outPeakR, int* outOverload) const
+{
+    if (outL) *outL = outputLevelL.load();
+    if (outR) *outR = outputLevelR.load();
+    if (outPeakL) *outPeakL = peakHoldL.load();
+    if (outPeakR) *outPeakR = peakHoldR.load();
+    if (outOverload) *outOverload = overloadCount.load();
 }
 
 juce::StringArray ModularSynthAudioProcessor::getParameterIdsForReset() const
@@ -371,7 +467,7 @@ juce::StringArray ModularSynthAudioProcessor::getParameterIdsForReset() const
         filterCutoffParamId, filterResonanceParamId, adsrToFilterParamId,
         pitchBendParamId, pitchBendRangeParamId, masterVolumeParamId,
         unisonParamId, voiceDetuneParamId, polyphonicParamId,
-        arpEnabledParamId, arpModeParamId, arpTempoParamId, arpGateParamId, arpOctavesParamId, arpHostSyncParamId
+        arpEnabledParamId, arpModeParamId, arpTempoParamId, arpGateParamId, arpOctavesParamId, arpHostSyncParamId, arpSwingParamId, arpRateParamId
     );
 }
 
@@ -524,7 +620,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout ModularSynthAudioProcessor::
         amplitudeParamId,
         "Amplitude",
         juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f),
-        0.7f  // Default: 0.7
+        0.85f  // Default: нормализованный уровень
     ));
     
     // ADSR parameters (Nord Stage 3 style: 0-10 seconds) — дефолты под чистый устойчивый тон
@@ -606,12 +702,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout ModularSynthAudioProcessor::
         2.0f  // Default: ±2 semitones
     ));
     
-    // Master volume (Output section): шкала 0–10 (0 = тихо, 10 = полная громкость)
+    // Master volume (Output section): 0–100%, без перегрузки при полифонии
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         masterVolumeParamId,
         "Master Volume",
-        juce::NormalisableRange<float> (0.0f, 10.0f, 0.01f),
-        7.0f  // Default: 7
+        juce::NormalisableRange<float> (0.0f, 100.0f, 0.5f),
+        70.0f  // Default: 70%
     ));
     // Output section: Unison (stack voices per note)
     params.push_back (std::make_unique<juce::AudioParameterBool> (
@@ -668,6 +764,18 @@ juce::AudioProcessorValueTreeState::ParameterLayout ModularSynthAudioProcessor::
         "Arpeggiator Host Sync",
         false  // Default: use manual tempo
     ));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (
+        arpSwingParamId,
+        "Arpeggiator Swing",
+        juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f),
+        0.0f  // Default: no swing (straight)
+    ));
+    params.push_back (std::make_unique<juce::AudioParameterChoice> (
+        arpRateParamId,
+        "Arpeggiator Rate",
+        juce::StringArray ("1/4", "1/8", "1/16"),
+        2  // Default: 1/16
+    ));
     
     return { params.begin(), params.end() };
 }
@@ -702,10 +810,7 @@ bool ModularSynthAudioProcessor::isBusesLayoutSupported (const BusesLayout& layo
     juce::ignoreUnused (layouts);
     return true;
   #else
-    // This is the place where you check if the layout is supported.
-    // In this template code we only support mono or stereo.
-    // Some plugin hosts, such as certain GarageBand versions, will only
-    // load plugins that support stereo bus layouts.
+    // Support mono and stereo; BusesProperties defaults to stereo
     if (layouts.getMainOutputChannelSet() != juce::AudioChannelSet::mono()
      && layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo())
         return false;
@@ -804,6 +909,9 @@ void ModularSynthAudioProcessor::processMidiMessages (juce::MidiBuffer& midiMess
                     if (it != midiCCToParamMap.end())
                         paramId = it->second;
                 }
+                // По умолчанию CC 1 (Mod Wheel) → modWheel, чтобы работал без MIDI Learn
+                if (paramId.isEmpty() && cc == 1)
+                    paramId = modWheelParamId;
                 if (paramId.isNotEmpty())
                 {
                     auto* param = parameters.getParameter (paramId);
@@ -881,6 +989,8 @@ void ModularSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     auto* arpGateParam = parameters.getRawParameterValue (arpGateParamId);
     auto* arpOctavesParam = parameters.getRawParameterValue (arpOctavesParamId);
     auto* arpHostSyncParam = parameters.getRawParameterValue (arpHostSyncParamId);
+    auto* arpSwingParam = parameters.getRawParameterValue (arpSwingParamId);
+    auto* arpRateParam = parameters.getRawParameterValue (arpRateParamId);
 
     const bool arpEnabled = (arpEnabledParam != nullptr && *arpEnabledParam > 0.5f);
     if (arpEnabled)
@@ -895,6 +1005,9 @@ void ModularSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     if (arpTempoParam != nullptr) arpeggiator.setTempo (static_cast<float> (*arpTempoParam));
     if (arpGateParam != nullptr) arpeggiator.setGate (static_cast<float> (*arpGateParam));
     if (arpOctavesParam != nullptr) arpeggiator.setOctaveRange (static_cast<int> (*arpOctavesParam));
+    if (arpSwingParam != nullptr) arpeggiator.setSwing (static_cast<float> (*arpSwingParam));
+    if (arpRateParam != nullptr)
+        arpeggiator.setStepRate (juce::jlimit (0, 2, static_cast<int> (std::round ((*arpRateParam) * 2.0f))));
     const bool hostSync = (arpHostSyncParam != nullptr && *arpHostSyncParam > 0.5f);
     arpeggiator.setHostSync (hostSync);
     if (hostSync && getPlayHead() != nullptr)
@@ -995,16 +1108,13 @@ void ModularSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
             voice.setOsc3Detune (static_cast<float> (*osc3DetuneParam));
         // Velocity sensitivity: removed from Modifier — use default 0 (ignore velocity for level)
         voice.setVelocityAmount (0.0f);
-        // Footage (Minimoog 32′–2′)
-        auto* osc1FootageParam = parameters.getRawParameterValue (osc1FootageParamId);
-        auto* osc2FootageParam = parameters.getRawParameterValue (osc2FootageParamId);
-        if (osc1FootageParam != nullptr)
-            voice.setOsc1Footage (juce::jlimit (0, 4, static_cast<int> (std::round (*osc1FootageParam * 4.0f))));
-        if (osc2FootageParam != nullptr)
-            voice.setOsc2Footage (juce::jlimit (0, 4, static_cast<int> (std::round (*osc2FootageParam * 4.0f))));
-        auto* osc3FootageParam = parameters.getRawParameterValue (osc3FootageParamId);
-        if (osc3FootageParam != nullptr)
-            voice.setOsc3Footage (juce::jlimit (0, 4, static_cast<int> (std::round (*osc3FootageParam * 4.0f))));
+        // Footage (Minimoog 32′–2′): 0=32′, 1=16′, 2=8′, 3=4′, 4=2′
+        if (auto* p1 = dynamic_cast<juce::AudioParameterChoice*> (parameters.getParameter (osc1FootageParamId)))
+            voice.setOsc1Footage (p1->getIndex());
+        if (auto* p2 = dynamic_cast<juce::AudioParameterChoice*> (parameters.getParameter (osc2FootageParamId)))
+            voice.setOsc2Footage (p2->getIndex());
+        if (auto* p3 = dynamic_cast<juce::AudioParameterChoice*> (parameters.getParameter (osc3FootageParamId)))
+            voice.setOsc3Footage (p3->getIndex());
         // Портаменто и суб-осциллятор
         auto* glideParam = parameters.getRawParameterValue (glideTimeParamId);
         auto* subOscParam = parameters.getRawParameterValue (subOscMixParamId);
@@ -1090,9 +1200,10 @@ void ModularSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     float baseCutoff = 5000.0f;
     if (filterCutoffParam != nullptr)
     {
-        float nordValue = static_cast<float> (*filterCutoffParam);
-        // Более яркая кривая (как MINI V3): середина шкалы ≈ 2.8 kHz, верх — 20 kHz
-        baseCutoff = 20.0f * std::pow (20000.0f, nordValue / 127.0f);
+        float norm = static_cast<float> (*filterCutoffParam) / 127.0f;  // 0..1
+        // Логарифмическая шкала: равный ход слайдера = равное воспринимаемое изменение
+        // 20 Hz … 20 kHz, середина ≈ 632 Hz
+        baseCutoff = 20.0f * std::pow (1000.0f, norm);
     }
     float baseCutoffTracked = baseCutoff;  // key track removed
     const float lfoToFilterAmount = 0.0f;
@@ -1106,13 +1217,14 @@ void ModularSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     float lfoValue = lfo.getNextSampleScaled();
     float lfoModulation = lfoValue * lfoToFilterAmount * baseCutoffTracked * 0.5f;  // Max 50% modulation
     
-    // Mod Wheel → Filter (Minimoog: только при включённом тумблере Filter Modulation и через MOD MIX)
+    // Mod Wheel → Filter (Minimoog: прямое открытие фильтра при движении колеса MOD)
+    float modWheelFilterMod = 0.0f;
     auto* filterModToggleParam = parameters.getRawParameterValue (filterModToggleParamId);
     if (filterModToggleParam != nullptr && modWheelParam != nullptr && modMixParam != nullptr
         && (*filterModToggleParam) > 0.5f)
     {
         float modAmount = static_cast<float> (*modWheelParam) * static_cast<float> (*modMixParam);
-        lfoModulation += lfoValue * modAmount * baseCutoffTracked * 0.5f;
+        modWheelFilterMod = modAmount * (20000.0f - baseCutoffTracked);
     }
     
     // Apply ADSR envelope modulation to filter cutoff
@@ -1120,7 +1232,7 @@ void ModularSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     // Positive modulation: envelope opens filter (increases cutoff)
     float adsrModulation = (avgEnvelope - 0.5f) * adsrToFilterAmount * baseCutoffTracked * 0.8f;  // Max 80% modulation
     
-    float modulatedCutoff = baseCutoffTracked + lfoModulation + adsrModulation;
+    float modulatedCutoff = baseCutoffTracked + lfoModulation + adsrModulation + modWheelFilterMod;
     modulatedCutoff = juce::jlimit (20.0f, 20000.0f, modulatedCutoff);
     filter.setCutoffFrequency (modulatedCutoff);
     float resonanceParam = (filterResonanceParam != nullptr) ? filterResonanceParam->load() : 0.5f;
@@ -1128,29 +1240,25 @@ void ModularSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     filter.setResonance (resonance);
     
     // Рендер голосов в аудио-буфер. Этот buffer — единственный выход: именно он идёт в Output (колонки).
-    // MIDI никуда не выводится; ноты (с клавиш/арпа) только запускают голоса, звук пишется сюда.
-    float baseAmplitude = (amplitudeParam != nullptr) ? static_cast<float> (*amplitudeParam) : 0.7f;
     voiceManager.renderNextBlock (buffer, 0, buffer.getNumSamples());
     
-    // Apply amplitude scaling
+    // Mixer amplitude (VOL 0–1)
+    float baseAmplitude = (amplitudeParam != nullptr) ? static_cast<float> (*amplitudeParam) : 0.85f;
     buffer.applyGain (baseAmplitude);
-    // Лёгкий драйв перед фильтром — звук сочнее и теплее (как MINI V3)
-    buffer.applyGain (1.15f);
     
-    // Apply filter (Drive/Pan removed from Modifier)
     filter.processBlock (buffer, 0, buffer.getNumSamples());
     
-    // Apply master volume: шкала 0–10 как в Minimoog; на 10 — достаточная громкость (gain до ~3)
+    // Master volume 0–100%: при 100% — полный уровень; tanh ниже защищает от перегрузки при полифонии
     auto* masterVolumeParam = parameters.getRawParameterValue (masterVolumeParamId);
     if (masterVolumeParam != nullptr)
     {
-        float vol = masterVolumeParam->load();
-        float gain = (vol <= 0.0f) ? 0.0f : (vol / 10.0f * 5.0f);  // max gain 5.0 при vol=10 для достаточной громкости
+        float volPct = masterVolumeParam->load();
+        float gain = (volPct <= 0.0f) ? 0.0f : (volPct / 100.0f * 1.0f);  // max 1.0 при 100%
         buffer.applyGain (gain);
     }
 
-    // Мягкое ограничение выхода: лёгкая «аналоговая» насыщенность для яркого сочного звука (как MINI V3)
-    const float saturationDrive = 1.2f;
+    // Мягкое ограничение (tanh): защита от перегрузки при аккордах/полифонии
+    const float saturationDrive = 1.0f;
     for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
     {
         auto* ptr = buffer.getWritePointer (ch);
@@ -1159,11 +1267,23 @@ void ModularSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     }
 
     // Пиковый уровень для индикатора (быстрый подъём, плавное затухание)
-    float peak = buffer.getMagnitude (0, 0, buffer.getNumSamples());
-    if (buffer.getNumChannels() > 1)
-        peak = juce::jmax (peak, buffer.getMagnitude (1, 0, buffer.getNumSamples()));
+    float magL = buffer.getMagnitude (0, 0, buffer.getNumSamples());
+    float magR = (buffer.getNumChannels() > 1) ? buffer.getMagnitude (1, 0, buffer.getNumSamples()) : magL;
+    float peak = juce::jmax (magL, magR);
     float oldLevel = outputLevel.load();
     outputLevel.store (peak > oldLevel ? peak : juce::jmax (0.0f, oldLevel * 0.92f));
+    outputLevelL.store (magL > outputLevelL.load() ? magL : juce::jmax (0.0f, outputLevelL.load() * 0.92f));
+    outputLevelR.store (magR > outputLevelR.load() ? magR : juce::jmax (0.0f, outputLevelR.load() * 0.92f));
+    float pl = peakHoldL.load(), pr = peakHoldR.load();
+    peakHoldL.store (magL > pl ? magL : juce::jmax (0.0f, pl * 0.995f));
+    peakHoldR.store (magR > pr ? magR : juce::jmax (0.0f, pr * 0.995f));
+    for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+    {
+        auto* ptr = buffer.getReadPointer (ch);
+        for (int i = 0; i < buffer.getNumSamples(); ++i)
+            if (ptr[i] > 1.0f || ptr[i] < -1.0f)
+                overloadCount.fetch_add (1, std::memory_order_relaxed);
+    }
     
     // Осциллограф: моно‑буфер (L+R)/2, двойной буфер без аллокаций в audio thread
     const int numSamples = buffer.getNumSamples();
@@ -1203,12 +1323,13 @@ juce::AudioProcessorEditor* ModularSynthAudioProcessor::createEditor()
 //==============================================================================
 void ModularSynthAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
+    // Вся область синтезатора: параметры, пользовательские пресеты, назначения MIDI-контроллеров
     auto state = parameters.copyState();
     std::unique_ptr<juce::XmlElement> paramsXml (state.createXml());
     juce::XmlElement root ("ModularSynthState");
     root.addChildElement (paramsXml.release());
 
-    juce::XmlElement midiNode ("MidiLearn");
+    auto* midiNode = new juce::XmlElement ("MidiLearn");
     {
         juce::ScopedLock sl (midiLearnLock);
         for (const auto& pair : midiCCToParamMap)
@@ -1217,17 +1338,28 @@ void ModularSynthAudioProcessor::getStateInformation (juce::MemoryBlock& destDat
             e->setAttribute ("ch", static_cast<int> (pair.first >> 8));
             e->setAttribute ("cc", static_cast<int> (pair.first & 0xFF));
             e->setAttribute ("param", pair.second);
-            midiNode.addChildElement (e);
+            midiNode->addChildElement (e);
         }
         for (const auto& pair : midiPitchBendToParamMap)
         {
             auto* e = new juce::XmlElement ("pb");
             e->setAttribute ("ch", pair.first);
             e->setAttribute ("param", pair.second);
-            midiNode.addChildElement (e);
+            midiNode->addChildElement (e);
         }
     }
-    root.addChildElement (new juce::XmlElement (midiNode));
+    root.addChildElement (midiNode);
+
+    auto* userNode = new juce::XmlElement ("UserPresets");
+    userNode->setAttribute ("selectedId", selectedPresetId);
+    for (const auto& p : userPresets)
+    {
+        auto* e = new juce::XmlElement ("preset");
+        e->setAttribute ("name", p.first);
+        e->setAttribute ("data", juce::Base64::toBase64 (p.second.getData(), p.second.getSize()));
+        userNode->addChildElement (e);
+    }
+    root.addChildElement (userNode);
 
     copyXmlToBinary (root, destData);
 }
@@ -1259,6 +1391,24 @@ void ModularSynthAudioProcessor::setStateInformation (const void* data, int size
                 {
                     const uint32_t key = makeCCKey (e->getIntAttribute ("ch"), e->getIntAttribute ("cc"));
                     midiCCToParamMap[key] = e->getStringAttribute ("param");
+                }
+            }
+        }
+        auto* userNode = xmlState->getChildByName ("UserPresets");
+        if (userNode != nullptr)
+        {
+            userPresets.clear();
+            selectedPresetId = userNode->getIntAttribute ("selectedId", 1);
+            if (selectedPresetId >= 1 && selectedPresetId <= 14)
+                currentProgram = selectedPresetId - 1;
+            for (auto* e : userNode->getChildIterator())
+            {
+                if (e->getTagName() == "preset" && e->hasAttribute ("name") && e->hasAttribute ("data"))
+                {
+                    juce::MemoryBlock block;
+                    juce::MemoryOutputStream mos (block, false);
+                    if (juce::Base64::convertFromBase64 (mos, e->getStringAttribute ("data")))
+                        userPresets.push_back ({ e->getStringAttribute ("name"), block });
                 }
             }
         }

@@ -45,6 +45,11 @@ void Arpeggiator::setGate (float gatePercentage_)
     gatePercentage = juce::jlimit (0.1f, 1.0f, gatePercentage_);
 }
 
+void Arpeggiator::setSwing (float swing)
+{
+    swingAmount = juce::jlimit (0.0f, 1.0f, swing);
+}
+
 void Arpeggiator::setOctaveRange (int range)
 {
     octaveRange = juce::jlimit (1, 4, range);
@@ -63,6 +68,11 @@ void Arpeggiator::setHostSync (bool useHostBpm)
 void Arpeggiator::setHostTempo (float bpm)
 {
     hostTempoBpm = juce::jlimit (20.0f, 400.0f, bpm);
+}
+
+void Arpeggiator::setStepRate (int rate)
+{
+    stepRate = juce::jlimit (0, 2, rate);
 }
 
 void Arpeggiator::noteOn (int noteNumber, float velocity)
@@ -203,12 +213,11 @@ void Arpeggiator::process (juce::MidiBuffer& outputMidi, int numSamples)
     if (effectiveBpm < 1.0f)
         effectiveBpm = 120.0f;
 
-    // Steps per beat: 1/16 note = 4 steps per beat
-    const double stepsPerBeat = 4.0;
+    // Steps per beat: 1/4=1, 1/8=2, 1/16=4
+    const double stepsPerBeat = (stepRate == 0) ? 1.0 : (stepRate == 1) ? 2.0 : 4.0;
     double beatsPerSecond = effectiveBpm / 60.0;
     double stepsPerSecond = beatsPerSecond * stepsPerBeat;
     stepSize = sampleRate / stepsPerSecond;
-    gateTimeSamples = stepSize * static_cast<double> (gatePercentage);
 
     if (stepSize < 1.0)
         stepSize = 1.0;
@@ -219,8 +228,19 @@ void Arpeggiator::process (juce::MidiBuffer& outputMidi, int numSamples)
     {
         sampleCounter += 1.0;
 
-        // Gate expired: note off
-        if (gateOpen && currentPlayingNote >= 0 && sampleCounter >= gateTimeSamples)
+        // Step duration with swing: even steps (0,2,4...) → longer gap, odd steps → shorter
+        double stepDuration = stepSize;
+        if (swingAmount > 0.0f)
+        {
+            if (currentStep % 2 == 0)
+                stepDuration = stepSize * (1.0 + static_cast<double> (swingAmount) * 0.5);  // 1.0 .. 1.5
+            else
+                stepDuration = stepSize * (1.0 - static_cast<double> (swingAmount) * 0.5);  // 1.0 .. 0.5
+        }
+
+        // Gate expired: note off (gate = fraction of current step duration)
+        double gateSamples = stepDuration * static_cast<double> (gatePercentage);
+        if (gateOpen && currentPlayingNote >= 0 && sampleCounter >= gateSamples)
         {
             outputMidi.addEvent (juce::MidiMessage::noteOff (midiChannel, currentPlayingNote), sample);
             gateOpen = false;
@@ -228,7 +248,7 @@ void Arpeggiator::process (juce::MidiBuffer& outputMidi, int numSamples)
         }
 
         // Step boundary: new note
-        if (sampleCounter >= stepSize)
+        if (sampleCounter >= stepDuration)
         {
             sampleCounter = 0.0;
 

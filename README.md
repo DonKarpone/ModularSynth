@@ -6,7 +6,7 @@
 
 ## Что сделано
 
-- **Звуковой тракт:** три VCO (формы волны, диапазоны 32′–2′), суб-осциллятор, микшер (MIXER), огибающие ADSR для громкости (LOUDNESS COUNTER) и для модуляции фильтра (FILTER + CONTOUR), низкочастотный фильтр (CUTOFF, EMPHASIS), выход с мастер-громкостью и мягким ограничением (tanh).
+- **Звуковой тракт:** три VCO (формы волны, диапазоны 32′–2′), суб-осциллятор, микшер (MIXER), огибающие ADSR для громкости (LOUDNESS COUNTER) и для модуляции фильтра (FILTER + CONTOUR), низкочастотный фильтр (CUTOFF, EMPHASIS), выход с мастер-громкостью (0–100%), нормализованные уровни и мягкое ограничение (tanh).
 - **Управление:** TUNE, GLIDE, Mod Wheel с маршрутами Osc Mod / Filter Mod и MOD MIX, Pitch Bend с настраиваемым диапазоном (2–24 полутонов), SYNC осциллятора 1.
 - **Режимы:** полифония/моно (POLYPHONIC), заготовки Unison и Voice Detune.
 - **Пресеты:** 14 пресетов (Init, Bass, Lead, Pad, Pluck, Strings, Brass, Organ и др.), сохранение/загрузка в `.modularpreset`.
@@ -18,7 +18,27 @@
 
 ## Скриншот
 
-Чтобы вставить скриншот синтезатора, сохраните изображение как `docs/screenshot.png` в корне репозитория — тогда ниже будет отображаться картинка:
+Скриншот интерфейса отображается ниже. Чтобы добавить или заменить его:
+
+1. Сделайте скриншот приложения (например, Cmd+Shift+4 в macOS).
+2. Сохраните изображение в папку проекта: **`docs/screenshot.png`**  
+   (создайте папку `docs/`, если её нет).
+3. Закоммитьте файл в Git:
+   ```bash
+   mkdir -p docs
+   # Скопируйте ваш скриншот в docs/screenshot.png
+   git add docs/screenshot.png
+   git commit -m "Add screenshot"
+   git push
+   ```
+
+Формат Markdown для отображения:
+```markdown
+![ModularSynth](docs/screenshot.png)
+```
+
+- `docs/screenshot.png` — относительный путь от README.md (на GitHub/GitLab скрин отобразится автоматически).
+- Поддерживаемые форматы: PNG, JPG, GIF.
 
 ![ModularSynth](docs/screenshot.png)
 
@@ -103,7 +123,8 @@ NewProject/
 │   ├── EnvelopeDisplay.h/cpp    # Визуализация огибающей
 │   ├── WaveformSelector.h/cpp   # Выбор формы волны (UI)
 │   └── HardwareLookAndFeel.h/cpp # Стиль ручек, колёс, панелей
-├── docs/                         # Опционально: screenshot.png для README
+├── docs/
+│   └── screenshot.png            # Скриншот интерфейса (отображается в README)
 ├── CMakeLists.txt
 ├── NewProject.jucer              # Конфигурация Projucer
 └── README.md
@@ -134,7 +155,7 @@ open build/ModularSynth.xcodeproj
 Готовый проект: **`Builds/MacOSX/ModularSynthOSX.xcodeproj`**.
 
 - Схема **ModularSynthOSX - Standalone Plugin**: приложение в  
-  **`Builds/MacOSX/build/Debug/NewProject.app`** (или Release).
+  **`Builds/MacOSX/build/Debug/ModularSynthOSX.app`** (или Release).
 - Схемы **AU**, **VST3** и т.д. собирают соответствующие плагины.
 
 Полная пересборка:
@@ -147,10 +168,18 @@ xcodebuild -project ModularSynthOSX.xcodeproj -scheme "ModularSynthOSX - Standal
 Запуск собранного приложения:
 
 ```bash
-open Builds/MacOSX/build/Debug/NewProject.app
+open Builds/MacOSX/build/Debug/ModularSynthOSX.app
 ```
 
-(Выполнять из корня проекта `NewProject/`.)
+(Выполнять из корня проекта.)
+
+## Иконка приложения (Standalone)
+
+Иконка задаётся в `ModularSynth.icns`. Чтобы обновить:
+1. Подготовьте PNG 1024×1024.
+2. Сохраните как `icon_source.png` в корне проекта.
+3. Выполните `./make_icon.sh` — будет пересоздан `ModularSynth.icns`.
+4. Пересоберите проект и добавьте `.icns` в Copy Bundle Resources цели Standalone в Xcode.
 
 ## Форматы плагина
 

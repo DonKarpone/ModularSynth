@@ -21,13 +21,20 @@ LowPassFilter::LowPassFilter()
 void LowPassFilter::prepare (double newSampleRate)
 {
     sampleRate = newSampleRate;
+    smoothedCutoff = cutoffFrequency;  // sync on prepare
     updateCoefficients();
     reset();
 }
 
 void LowPassFilter::setCutoffFrequency (float cutoffHz)
 {
-    cutoffFrequency = juce::jlimit (20.0f, static_cast<float> (sampleRate * 0.5f), cutoffHz);
+    float target = juce::jlimit (20.0f, static_cast<float> (sampleRate * 0.5f), cutoffHz);
+    cutoffFrequency = target;
+    // Smooth toward target (reduces zipper when moving slider)
+    const float alpha = 0.15f;  // per-block smoothing
+    smoothedCutoff = smoothedCutoff + alpha * (target - smoothedCutoff);
+    if (std::abs (smoothedCutoff - target) < 0.5f)
+        smoothedCutoff = target;
     updateCoefficients();
 }
 
@@ -55,7 +62,7 @@ void LowPassFilter::updateCoefficients()
     // Biquad filter coefficients
     // Using the standard biquad formulas for different filter types
     
-    double w0 = 2.0 * juce::MathConstants<double>::pi * cutoffFrequency / sampleRate;
+    double w0 = 2.0 * juce::MathConstants<double>::pi * static_cast<double> (smoothedCutoff) / sampleRate;
     double cosw0 = std::cos (w0);
     double sinw0 = std::sin (w0);
     double alpha = sinw0 / (2.0 * resonance);

@@ -78,8 +78,8 @@ bool SynthVoice::isActive() const
 //==============================================================================
 double SynthVoice::midiNoteToFrequency (int noteNumber)
 {
-    // A4 (MIDI 69) = 440 Hz; сдвиг на октаву вниз (81 вместо 69), чтобы тон не был слишком высоким
-    return 440.0 * std::pow (2.0, (noteNumber - 81) / 12.0);
+    // A4 (MIDI 69) = 440 Hz; сдвиг на 2 октавы вниз (93 вместо 69), чтобы C3 звучал на правильной высоте
+    return 440.0 * std::pow (2.0, (noteNumber - 93) / 12.0);
 }
 
 float SynthVoice::renderNextSample()
@@ -103,7 +103,7 @@ float SynthVoice::renderNextSample()
     while (pitchLfoPhase >= twoPi) pitchLfoPhase -= twoPi;
     while (pitchLfoPhase < 0.0) pitchLfoPhase += twoPi;
     double lfoValue = std::sin (pitchLfoPhase);
-    double pitchModSemitones = static_cast<double> (pitchLfoDepth) * lfoValue * 2.0;  // ±2 полутона макс
+    double pitchModSemitones = static_cast<double> (pitchLfoDepth) * lfoValue * 7.0;  // ±7 полутонов (0–127 как у классических синтов)
     effectiveFreq *= std::pow (2.0, pitchModSemitones / 12.0);
     double osc1Factor = std::pow (2.0, static_cast<double> (osc1Footage) - 1.0);
     double osc2Factor = std::pow (2.0, static_cast<double> (osc2Footage) - 1.0);

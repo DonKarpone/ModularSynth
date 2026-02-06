@@ -66,6 +66,8 @@ target_sources(ModularSynth
         Source/VoiceManager.h
         Source/Arpeggiator.cpp
         Source/Arpeggiator.h
+        Source/LevelMeter.cpp
+        Source/LevelMeter.h
         Source/EnvelopeDisplay.cpp
         Source/EnvelopeDisplay.h
         Source/WaveformSelector.cpp
@@ -107,7 +109,15 @@ if(APPLE AND JucePlugin_Build_AUv3)
     )
 endif()
 
-# Standalone specific settings
-if(JucePlugin_Build_Standalone)
-    # Additional standalone app configuration can go here
+# Standalone app icon (macOS)
+if(APPLE)
+    if(TARGET ModularSynth_Standalone)
+        set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/ModularSynth.icns
+            PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
+        target_sources(ModularSynth_Standalone PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/ModularSynth.icns)
+        set_target_properties(ModularSynth_Standalone
+            PROPERTIES
+                MACOSX_BUNDLE_ICON_FILE "ModularSynth.icns"
+        )
+    endif()
 endif()

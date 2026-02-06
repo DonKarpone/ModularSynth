@@ -13,6 +13,7 @@
 #include <atomic>
 #include <array>
 #include <map>
+#include <vector>
 #include <JuceHeader.h>
 #include "VoiceManager.h"
 #include "LowPassFilter.h"
@@ -51,8 +52,23 @@ public:
     /** Пиковый уровень выхода (0..1) для индикатора уровня. */
     float getOutputLevel() const { return outputLevel.load(); }
 
-    /** Индекс текущего пресета (0=Init … 13=Arp Pluck, всего 14). */
+    /** Стерео метрики для LevelMeter. Вызывать только из message thread. */
+    void getMeterLevels (float* outL, float* outR, float* outPeakL, float* outPeakR, int* outOverload) const;
+
+    /** Индекс текущего пресета (0=Init … 13=Arp Pluck). Для пользовательских — см. getSelectedPresetId. */
     int getCurrentProgramIndex() const { return currentProgram; }
+    /** ID выбранного в комбо: 1–14 = встроенные, 15+ = пользовательские (index = id - 15). */
+    int getSelectedPresetId() const { return selectedPresetId; }
+    void setSelectedPresetId (int id) { selectedPresetId = id; }
+    /** Пользовательские пресеты */
+    int getNumUserPresets() const;
+    juce::String getUserPresetName (int index) const;
+    void addUserPreset (const juce::String& name, const juce::MemoryBlock& state);
+    void replaceUserPreset (int index, const juce::MemoryBlock& state);
+    void loadUserPreset (int index);
+    /** Только параметры + MIDI Learn (для сохранения пресета, без списка userPresets). */
+    void getPresetState (juce::MemoryBlock& dest);
+    void applyPresetState (const void* data, int sizeInBytes);
 
     /** Буфер для осциллографа: возвращает указатель на последние сэмплы (моно) и их число. Читать только из message thread. */
     void getScopeReadBuffer (const float** outData, int* outCount) const;
@@ -148,6 +164,8 @@ private:
     static constexpr const char* arpGateParamId = "arpGate";
     static constexpr const char* arpOctavesParamId = "arpOctaves";
     static constexpr const char* arpHostSyncParamId = "arpHostSync";
+    static constexpr const char* arpSwingParamId = "arpSwing";
+    static constexpr const char* arpRateParamId = "arpRate";
 
     // Parameter creation
     juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
@@ -167,6 +185,11 @@ private:
 
     // Уровень выхода для индикатора (атомарный, пишется в audio thread)
     std::atomic<float> outputLevel { 0.0f };
+    std::atomic<float> outputLevelL { 0.0f };
+    std::atomic<float> outputLevelR { 0.0f };
+    std::atomic<float> peakHoldL { 0.0f };
+    std::atomic<float> peakHoldR { 0.0f };
+    std::atomic<int> overloadCount { 0 };
 
     // Осциллограф: двойной буфер (audio thread пишет в один, UI читает другой)
     static constexpr int scopeSize = 512;
@@ -174,8 +197,10 @@ private:
     std::atomic<int> scopeWriteIndex { 0 };
     int scopeWritePos = 0;  // только в audio thread
 
-    // Текущий пресет (0=Init, 1=Bass, 2=Lead, 3=Pad)
+    // Текущий пресет (0=Init … 13=Arp Pluck)
     int currentProgram = 0;
+    int selectedPresetId = 1;  // 1–14 встроенные, 15+ пользовательские
+    std::vector<std::pair<juce::String, juce::MemoryBlock>> userPresets;
     
     // Helper methods
     void processMidiMessages (juce::MidiBuffer& midiMessages);

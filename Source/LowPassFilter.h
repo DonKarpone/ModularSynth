@@ -73,6 +73,7 @@ private:
     double sampleRate = 44100.0;
     FilterType filterType = FilterType::LowPass;
     float cutoffFrequency = 10000.0f;
+    float smoothedCutoff = 10000.0f;  // for zipper-free parameter changes
     float resonance = 1.0f;
     
     // Helper method

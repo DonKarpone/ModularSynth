@@ -10,11 +10,13 @@
 
 #pragma once
 
+#include <map>
 #include <JuceHeader.h>
 #include "PluginProcessor.h"
 #include "EnvelopeDisplay.h"
 #include "WaveformSelector.h"
 #include "HardwareLookAndFeel.h"
+#include "LevelMeter.h"
 
 //==============================================================================
 /**
@@ -28,7 +30,8 @@
 */
 class ModularSynthAudioProcessorEditor  : public juce::AudioProcessorEditor,
                                            public juce::MidiKeyboardStateListener,
-                                           public juce::Timer
+                                           public juce::Timer,
+                                           public juce::AudioProcessorValueTreeState::Listener
 {
 public:
     ModularSynthAudioProcessorEditor (ModularSynthAudioProcessor&);
@@ -47,7 +50,14 @@ public:
     // Timer callback for parameter synchronization
     void timerCallback() override;
 
+    //==============================================================================
+    // AudioProcessorValueTreeState::Listener — показ попапа при изменении через MIDI
+    void parameterChanged (const juce::String& parameterID, float newValue) override;
+
 private:
+    void showParamPopup (juce::Component* target, const juce::String& text);
+    void refreshPresetCombo();
+
     //==============================================================================
     ModularSynthAudioProcessor& audioProcessor;
     std::unique_ptr<HardwareLookAndFeel> hardwareLookAndFeel;
@@ -133,12 +143,16 @@ private:
     };
     MidiLearnTargetListener midiLearnTargetListener;
 
+    // Всплывающий попап при управлении через MIDI-контроллер
+    juce::Label paramPopupLabel;
+    juce::int64 popupShowTimeMs = 0;
+    static constexpr int kParamPopupDurationMs = 1800;
+    std::map<juce::String, juce::Component*> paramToComponentMap;
+
     // Банк пресетов: Init / Bass / Lead / Pad + сохранение/загрузка в файл
     juce::ComboBox presetComboBox;
     juce::Label presetLabel;
     juce::TextButton savePresetButton;
-    juce::TextButton loadPresetButton;
-    std::unique_ptr<juce::FileChooser> fileChooser;  // удерживаем при launchAsync
     
     // Envelope display
     EnvelopeDisplay envelopeDisplay;
@@ -173,6 +187,12 @@ private:
     juce::Label arpOctavesLabel;
     juce::ToggleButton arpHostSyncToggle;
     juce::Label arpHostSyncLabel;
+    juce::ComboBox arpRateCombo;
+    juce::Label arpRateLabel;
+    juce::Slider arpSwingSlider;
+    juce::Label arpSwingLabel;
+
+    LevelMeter levelMeter;
 
     // Virtual MIDI keyboard
     std::unique_ptr<juce::MidiKeyboardComponent> midiKeyboard;
@@ -214,6 +234,8 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> arpGateAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> arpOctavesAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> arpHostSyncAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> arpSwingAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> arpRateAttachment;
     
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ModularSynthAudioProcessorEditor)
 };

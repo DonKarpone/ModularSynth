@@ -196,7 +196,7 @@ void HardwareLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& b
         g.drawText (button.getButtonText(), button.getLocalBounds(), juce::Justification::centred);
         return;
     }
-    if (id != "savePreset" && id != "loadPreset")
+    if (id != "savePreset")
     {
         LookAndFeel_V4::drawButtonText (g, button, shouldDrawButtonAsHighlighted, shouldDrawButtonAsDown);
         return;
