@@ -2,6 +2,8 @@
 
 Полифонический модульный синтезатор для macOS в стиле Minimoog, построенный на JUCE.
 
+![ModularSynth](docs/screenshot.png)
+
 ---
 
 ## Что сделано
@@ -13,34 +15,6 @@
 - **Интерфейс:** панели в стиле Minimoog (ручки, колёса BEND/MOD, виртуальная клавиатура), осциллограф и индикатор уровня, визуализация огибающей, MIDI Learn для привязки CC к параметрам, кнопка A-440.
 - **Арпеджиатор:** секция ARPEGGIATOR справа от MODIFIER — режимы Up, Down, UpDown, Random, Custom; темп (BPM), gate, диапазон октав (1–4), синхронизация с хостом.
 - **Плагин:** Standalone, AU, VST3; состояние (включая MIDI Learn) сохраняется в хост.
-
----
-
-## Скриншот
-
-Скриншот интерфейса отображается ниже. Чтобы добавить или заменить его:
-
-1. Сделайте скриншот приложения (например, Cmd+Shift+4 в macOS).
-2. Сохраните изображение в папку проекта: **`docs/screenshot.png`**  
-   (создайте папку `docs/`, если её нет).
-3. Закоммитьте файл в Git:
-   ```bash
-   mkdir -p docs
-   # Скопируйте ваш скриншот в docs/screenshot.png
-   git add docs/screenshot.png
-   git commit -m "Add screenshot"
-   git push
-   ```
-
-Формат Markdown для отображения:
-```markdown
-![ModularSynth](docs/screenshot.png)
-```
-
-- `docs/screenshot.png` — относительный путь от README.md (на GitHub/GitLab скрин отобразится автоматически).
-- Поддерживаемые форматы: PNG, JPG, GIF.
-
-![ModularSynth](docs/screenshot.png)
 
 ---
 
