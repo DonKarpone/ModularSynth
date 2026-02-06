@@ -2,7 +2,7 @@
 
 Полифонический модульный синтезатор для macOS в стиле Minimoog, построенный на JUCE.
 
-![ModularSynth](../../docs/screenshot.png)
+![ModularSynth](docs/screenshot.png)
 
 ---
 
